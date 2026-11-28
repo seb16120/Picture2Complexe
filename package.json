@@ -1,9 +1,10 @@
 {
   "name": "picture2complexe",
-  "version": "0.1.0",
+  "version": "0.1.1",
   "private": true,
   "type": "module",
   "scripts": {
+    "start": "node scripts/serve.mjs",
     "test": "node --test"
   }
 }

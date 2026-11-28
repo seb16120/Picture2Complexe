@@ -1,6 +1,42 @@
 # Picture2Complexe
 Complex image transformation studio with adaptive rendering, localized AI upscaling and GPU acceleration.
 
+## V0.1.1 · Premier rendu local
+
+Avec Node.js 24, lance `node scripts/serve.mjs` et ouvre
+[http://127.0.0.1:4173](http://127.0.0.1:4173). Choisis une image à
+transformer, puis saisis une expression ou utilise un préréglage. Le navigateur
+décode et transforme l’image sur l’appareil. Le serveur local fournit les
+fichiers de l’interface et du moteur.
+
+Sous Windows, si PowerShell ne trouve pas `node`, indique le chemin complet
+du `node.exe` fourni avec Codex et celui de `scripts/serve.mjs`. Remplace les
+deux chemins d’exemple par ceux de ton PC.
+
+```powershell
+& "C:\chemin\vers\node.exe" "C:\chemin\vers\Picture2Complexe-v0.1.1\scripts\serve.mjs"
+```
+
+Garde la fenêtre PowerShell ouverte pendant l’aperçu. `Ctrl+C` arrête le serveur.
+
+- Pour une image de largeur `W` et de hauteur `H`, le centre est
+  `((W-1)/2, (H-1)/2)`, y compris entre deux pixels. Une unité complexe vaut
+  `max(W, H)/2` pixels sur chaque axe. L’axe réel pointe vers la droite et
+  l’axe imaginaire vers le haut.
+- Le centre de chaque pixel visible devient un point `z`. On évalue `f(z)`
+  et on dépose les quatre composantes RGBA dans la case de sortie la plus
+  proche. À égale distance, on choisit la droite ou le bas. La sortie garde
+  la largeur et la hauteur d’origine. Avec `i*z`, un pixel à droite du centre
+  passe au-dessus du centre, dans le sens antihoraire.
+- Les points invalides et hors cadre sont ignorés et comptés. En cas de
+  collision, le premier pixel dont l’alpha est non nul gagne, dans l’ordre
+  des lignes de haut en bas et de gauche à droite. Les cases vides restent
+  transparentes. Un agrandissement peut laisser des trous et la rotation
+  d’un rectangle peut rogner une partie de l’image.
+
+`node --test` vérifie le moteur et la géométrie du rendu sur des images
+synthétiques.
+
 ## V0.1.0 · Moteur mathématique
 
 Le moteur compile une expression en arbre syntaxique (AST), puis évalue la

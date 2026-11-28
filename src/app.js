@@ -1,0 +1,104 @@
+import { compileExpression, ExpressionSyntaxError } from "./expression/index.ts";
+import { renderDirect } from "./render/direct.ts";
+
+const fileInput = document.querySelector("#image-file");
+const filename = document.querySelector("#filename");
+const form = document.querySelector("#transform-form");
+const expression = document.querySelector("#expression");
+const renderButton = document.querySelector("#render");
+const status = document.querySelector("#status");
+const dimensions = document.querySelector("#dimensions");
+const source = document.querySelector("#source");
+const result = document.querySelector("#result");
+const sourceEmpty = document.querySelector("#source-empty");
+const resultEmpty = document.querySelector("#result-empty");
+const sourceContext = source.getContext("2d", { willReadFrequently: true });
+const resultContext = result.getContext("2d");
+const countFormat = new Intl.NumberFormat("fr-FR");
+
+let sourcePixels = null;
+let importVersion = 0;
+
+function showStatus(message, error = false) {
+  status.textContent = message;
+  status.classList.toggle("error", error);
+}
+
+function render() {
+  if (!sourcePixels) return;
+
+  expression.removeAttribute("aria-invalid");
+  try {
+    const transform = compileExpression(expression.value);
+    const image = renderDirect(sourcePixels, transform);
+    result.width = image.width;
+    result.height = image.height;
+    resultContext.putImageData(new ImageData(image.data, image.width, image.height), 0, 0);
+    result.hidden = false;
+    resultEmpty.hidden = true;
+
+    const skipped = [];
+    if (image.invalid) {
+      skipped.push(countFormat.format(image.invalid) + (image.invalid === 1 ? " invalide" : " invalides"));
+    }
+    if (image.outside) skipped.push(countFormat.format(image.outside) + " hors cadre");
+    if (image.collisions) skipped.push(countFormat.format(image.collisions) + " en collision");
+    showStatus(skipped.length ? "Pixels ignorés · " + skipped.join(" · ") : "");
+  } catch (error) {
+    result.hidden = true;
+    resultEmpty.hidden = false;
+    if (error instanceof ExpressionSyntaxError) {
+      expression.setAttribute("aria-invalid", "true");
+      showStatus(error.message, true);
+    } else {
+      showStatus("Cette image n’a pas pu être rendue.", true);
+    }
+  }
+}
+
+fileInput.addEventListener("change", async () => {
+  const [file] = fileInput.files;
+  if (!file) return;
+  const version = ++importVersion;
+  sourcePixels = null;
+  renderButton.disabled = true;
+  source.hidden = true;
+  sourceEmpty.hidden = false;
+  result.hidden = true;
+  resultEmpty.hidden = false;
+  dimensions.textContent = "";
+  filename.textContent = file.name;
+  showStatus("Ouverture de l’image…");
+
+  let bitmap;
+  try {
+    bitmap = await createImageBitmap(file);
+    if (version !== importVersion) return;
+    source.width = bitmap.width;
+    source.height = bitmap.height;
+    sourceContext.drawImage(bitmap, 0, 0);
+    sourcePixels = sourceContext.getImageData(0, 0, bitmap.width, bitmap.height);
+    dimensions.textContent = bitmap.width + " × " + bitmap.height + " px";
+    source.hidden = false;
+    sourceEmpty.hidden = true;
+    renderButton.disabled = false;
+    render();
+  } catch {
+    if (version === importVersion) showStatus("Impossible d’ouvrir cette image.", true);
+  } finally {
+    bitmap?.close();
+  }
+});
+
+form.addEventListener("submit", (event) => {
+  event.preventDefault();
+  render();
+});
+
+for (const preset of document.querySelectorAll("[data-expression]")) {
+  preset.addEventListener("click", () => {
+    expression.value = preset.dataset.expression;
+    expression.removeAttribute("aria-invalid");
+    render();
+  });
+}
