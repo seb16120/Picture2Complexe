@@ -1,5 +1,6 @@
 import { compileExpression, ExpressionSyntaxError } from "./expression/index.ts";
 import { renderDirect } from "./render/direct.ts";
+import { createNavigation } from "./view/navigation.js";
 
 const fileInput = document.querySelector("#image-file");
 const filename = document.querySelector("#filename");
@@ -15,6 +16,7 @@ const resultEmpty = document.querySelector("#result-empty");
 const sourceContext = source.getContext("2d", { willReadFrequently: true });
 const resultContext = result.getContext("2d");
 const countFormat = new Intl.NumberFormat("fr-FR");
+const navigation = createNavigation(document.querySelector(".previews"), document.querySelector("#sync-views"));
 
 let sourcePixels = null;
 let importVersion = 0;
@@ -36,6 +38,7 @@ function render() {
     resultContext.putImageData(new ImageData(image.data, image.width, image.height), 0, 0);
     result.hidden = false;
     resultEmpty.hidden = true;
+    navigation.measure();
 
     const skipped = [];
     if (image.invalid) {
@@ -47,6 +50,7 @@ function render() {
   } catch (error) {
     result.hidden = true;
     resultEmpty.hidden = false;
+    navigation.measure();
     if (error instanceof ExpressionSyntaxError) {
       expression.setAttribute("aria-invalid", "true");
       showStatus(error.message, true);
@@ -69,6 +73,7 @@ fileInput.addEventListener("change", async () => {
   dimensions.textContent = "";
   filename.textContent = file.name;
   showStatus("Ouverture de l’image…");
+  navigation.reset();
 
   let bitmap;
   try {
@@ -82,6 +87,7 @@ fileInput.addEventListener("change", async () => {
     source.hidden = false;
     sourceEmpty.hidden = true;
     renderButton.disabled = false;
+    navigation.measure();
     render();
   } catch {
     if (version === importVersion) showStatus("Impossible d’ouvrir cette image.", true);

@@ -38,19 +38,36 @@
       <p id="status" class="status" role="status"></p>
     </section>
 
+    <div class="view-settings">
+      <label><input id="sync-views" type="checkbox" disabled> Synchroniser les aperçus</label>
+      <p id="view-help">Molette ou pincement pour zoomer. Glisse pour déplacer l’image.</p>
+    </div>
+
     <section class="previews" aria-label="Aperçus de la transformation">
       <figure>
-        <figcaption>Image source <span id="dimensions"></span></figcaption>
-        <div class="preview">
+        <figcaption id="source-caption">Image source <span id="dimensions"></span></figcaption>
+        <div class="preview" role="group" aria-labelledby="source-caption" aria-describedby="view-help" tabindex="-1">
           <p id="source-empty">Choisis une image sur ton appareil.</p>
           <canvas id="source" role="img" aria-label="Image source" hidden></canvas>
         </div>
+        <div class="view-controls" role="group" aria-label="Navigation de l’image source">
+          <button type="button" data-view-action="out" aria-label="Dézoomer l’image source" disabled>−</button>
+          <span class="view-zoom"></span>
+          <button type="button" data-view-action="in" aria-label="Zoomer l’image source" disabled>+</button>
+          <button type="button" data-view-action="reset" aria-label="Réinitialiser l’image source" disabled>Réinitialiser</button>
+        </div>
       </figure>
       <figure>
-        <figcaption>Résultat</figcaption>
-        <div class="preview">
+        <figcaption id="result-caption">Résultat</figcaption>
+        <div class="preview" role="group" aria-labelledby="result-caption" aria-describedby="view-help" tabindex="-1">
           <p id="result-empty">Le résultat s’affichera ici.</p>
           <canvas id="result" role="img" aria-label="Image transformée" hidden></canvas>
+        </div>
+        <div class="view-controls" role="group" aria-label="Navigation du résultat">
+          <button type="button" data-view-action="out" aria-label="Dézoomer le résultat" disabled>−</button>
+          <span class="view-zoom"></span>
+          <button type="button" data-view-action="in" aria-label="Zoomer le résultat" disabled>+</button>
+          <button type="button" data-view-action="reset" aria-label="Réinitialiser le résultat" disabled>Réinitialiser</button>
         </div>
       </figure>
     </section>

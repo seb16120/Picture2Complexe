@@ -167,7 +167,7 @@ form var {
   display: grid;
   grid-template-columns: repeat(2, minmax(0, 1fr));
   gap: 16px;
-  margin-top: 16px;
+  margin-top: 8px;
 }
 
 figure {
@@ -194,13 +194,81 @@ figcaption span {
   font-weight: 500;
 }
 
+.view-settings {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: space-between;
+  align-items: center;
+  gap: 8px 18px;
+  margin-top: 18px;
+}
+
+.view-settings label {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  min-height: 32px;
+  font-weight: 600;
+}
+
+.view-settings input {
+  width: 17px;
+  height: 17px;
+  margin: 0;
+  accent-color: #166552;
+}
+
+.view-settings p {
+  margin: 0;
+  color: #475e56;
+  font-size: .87rem;
+}
+
+.view-controls {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 6px;
+  margin-top: 10px;
+}
+
+.view-controls button {
+  min-width: 42px;
+  padding: 6px 11px;
+  font-size: .9rem;
+}
+
+.view-controls button:disabled { opacity: .5; cursor: default; }
+.view-controls button:disabled:hover { background: #f2f8f4; }
+
+.view-zoom {
+  min-width: 3.1rem;
+  color: #475e56;
+  text-align: center;
+  font-variant-numeric: tabular-nums;
+}
+
 .preview {
+  position: relative;
   display: grid;
   place-items: center;
-  min-height: 180px;
+  height: clamp(185px, 36vw, 415px);
   border-radius: 8px;
   overflow: hidden;
   background: #f3f6f3;
+}
+
+.preview.navigable {
+  cursor: grab;
+  touch-action: none;
+  user-select: none;
+}
+
+.preview.dragging { cursor: grabbing; }
+
+.preview:focus-visible {
+  outline: 2px solid #117c66;
+  outline-offset: 3px;
 }
 
 .preview p {
@@ -210,10 +278,11 @@ figcaption span {
   text-align: center;
 }
 
-canvas {
-  display: block;
-  width: 100%;
-  height: auto;
+.preview canvas {
+  position: absolute;
+  top: 0;
+  left: 0;
+  transform-origin: top left;
   background: repeating-conic-gradient(#e4ebe5 0% 25%, #f7f9f7 0% 50%) 0 0 / 20px 20px;
 }
 

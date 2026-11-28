@@ -1,6 +1,23 @@
 # Picture2Complexe
 Complex image transformation studio with adaptive rendering, localized AI upscaling and GPU acceleration.
 
+## V0.1.2 · Navigation dans les aperçus
+
+Les deux aperçus se déplacent indépendamment au départ. Utilise la molette
+autour du pointeur ou pince autour du milieu des doigts pour zoomer. Glisse à
+la souris ou avec un doigt pour déplacer l’image. La page reste défilable en
+dehors des aperçus.
+
+Les boutons `+` et `−` zooment autour du centre de l’aperçu, de ×1 (image
+entière) à ×8. Le bouton **Réinitialiser** revient à l’image entière. Avec
+l’aperçu au clavier, utilise `+`, `-`, les flèches et `0` pour le recentrer.
+
+**Synchroniser les aperçus** reprend le zoom et le centre relatif du dernier
+aperçu manipulé. Tant que l’option est active, chaque geste ou réinitialisation
+agit sur les deux cadres. Le zoom et le déplacement agissent uniquement sur
+l’affichage. Le rendu garde ses dimensions et son cadrage. Un nouvel import
+recentre les aperçus. Une nouvelle formule conserve la position d’inspection.
+
 ## V0.1.1 · Premier rendu local
 
 Avec Node.js 24, lance `node scripts/serve.mjs` et ouvre
