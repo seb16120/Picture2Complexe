@@ -188,7 +188,7 @@ figcaption {
   font-weight: 650;
 }
 
-figcaption span {
+#dimensions {
   color: #475e56;
   font-size: .85rem;
   font-weight: 500;
@@ -241,16 +241,7 @@ figcaption span {
 .view-controls button:disabled { opacity: .5; cursor: default; }
 .view-controls button:disabled:hover { background: #f2f8f4; }
 
-.result-actions {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: center;
-  justify-content: space-between;
-  gap: 8px;
-  margin-top: 10px;
-}
-
-.result-actions .view-controls { margin-top: 0; }
+.export-action { display: grid; justify-items: start; }
 
 .export-status {
   margin: 8px 0 0;
@@ -304,6 +295,73 @@ figcaption span {
   transform-origin: top left;
   background: repeating-conic-gradient(#e4ebe5 0% 25%, #f7f9f7 0% 50%) 0 0 / 20px 20px;
 }
+
+.previews.comparing { grid-template-columns: minmax(0, 1fr); }
+
+.compare-toggle[aria-pressed="true"] {
+  border-color: #166552;
+  background: #e3f1e7;
+}
+
+.comparison-layer,
+.comparison-divider,
+.comparison-handle,
+.comparison-label {
+  position: absolute;
+}
+
+.comparison-layer {
+  inset: 0;
+  clip-path: inset(0 0 0 var(--comparison-split, 50%));
+  pointer-events: none;
+}
+
+.comparison-divider {
+  top: 0;
+  bottom: 0;
+  left: var(--comparison-split, 50%);
+  transform: translateX(-50%);
+  width: 3px;
+  background: #fff;
+  box-shadow: 0 0 3px #183b30;
+  pointer-events: none;
+}
+
+.comparison-handle {
+  top: 50%;
+  left: clamp(23px, var(--comparison-split, 50%), calc(100% - 23px));
+  display: grid;
+  place-items: center;
+  width: 44px;
+  height: 44px;
+  transform: translate(-50%, -50%);
+  border: 1px solid #527065;
+  border-radius: 50%;
+  background: #fff;
+  color: #183b30;
+  font-weight: 700;
+  cursor: ew-resize;
+  touch-action: none;
+  user-select: none;
+}
+
+.comparison-handle:focus-visible {
+  outline: 2px solid #117c66;
+  outline-offset: 2px;
+}
+
+.comparison-label {
+  top: 8px;
+  padding: 4px 8px;
+  border-radius: 4px;
+  color: #fff;
+  background: #183b30;
+  font-size: .85rem;
+  pointer-events: none;
+}
+
+.comparison-before { left: 8px; }
+.comparison-after { right: 8px; }
 
 @media (max-width: 700px) {
   .studio {

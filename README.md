@@ -1,6 +1,18 @@
 # Picture2Complexe
 Complex image transformation studio with adaptive rendering, localized AI upscaling and GPU acceleration.
 
+## V0.1.4 · Comparateur avant/après
+
+Après une transformation, **Comparer avant/après** superpose le résultat à
+l’image source. **Avant** est à gauche du séparateur, **Après** à droite.
+Déplace la poignée à la souris ou au doigt. Au clavier, les flèches déplacent
+la séparation et les touches Début et Fin affichent une vue entière.
+
+Le zoom et le déplacement sont communs dans le comparateur. Quitter ce mode
+restaure les cadrages individuels si la synchronisation était désactivée.
+Les zones transparentes du résultat restent sur le damier. Le séparateur
+agit sur l’affichage, et **Télécharger le PNG** garde le rendu entier.
+
 ## V0.1.3 · Export PNG
 
 Après la transformation, **Télécharger le PNG** enregistre le résultat sur

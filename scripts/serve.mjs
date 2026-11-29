@@ -9,6 +9,7 @@ const assets = new Map([
   ["/src/export/png.js", ["src/export/png.js", "text/javascript"]],
   ["/src/view/geometry.js", ["src/view/geometry.js", "text/javascript"]],
   ["/src/view/navigation.js", ["src/view/navigation.js", "text/javascript"]],
+  ["/src/view/comparison.js", ["src/view/comparison.js", "text/javascript"]],
   ["/src/render/direct.ts", ["src/render/direct.ts", "text/javascript"]],
   ["/src/expression/index.ts", ["src/expression/index.ts", "text/javascript"]],
   ["/src/expression/lexer.ts", ["src/expression/lexer.ts", "text/javascript"]],

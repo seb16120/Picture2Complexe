@@ -31,6 +31,8 @@ export function createNavigation(previews, sync) {
     frame: null,
   }));
   let lastPane = panes[0];
+  let previousSourceView = null;
+  let previousLastPane = null;
 
   function paint(pane) {
     if (!pane.frame) return;
@@ -38,6 +40,13 @@ export function createNavigation(previews, sync) {
     const { x, y } = imageOffset(pane.view, pane.frame);
     pane.canvas.style.transform = "translate(" + x + "px, " + y + "px) scale(" + pane.view.zoom + ")";
     pane.zoomLabel.textContent = "×" + zoomFormat.format(pane.view.zoom);
+
+    if (previousSourceView !== null && pane === panes[0]) {
+      const resultStyle = panes[1].canvas.style;
+      resultStyle.width = pane.canvas.style.width;
+      resultStyle.height = pane.canvas.style.height;
+      resultStyle.transform = pane.canvas.style.transform;
+    }
   }
 
   function rebasePinch(pane) {
@@ -184,6 +193,23 @@ export function createNavigation(previews, sync) {
 
   return {
     measure,
+    setComparison(active) {
+      const source = panes[0];
+      if (active) {
+        previousSourceView = source.view;
+        previousLastPane = lastPane;
+        source.view = lastPane.view;
+        lastPane = source;
+      } else {
+        if (!sync.checked) {
+          source.view = previousSourceView;
+          lastPane = previousLastPane;
+        }
+        previousSourceView = null;
+        previousLastPane = null;
+      }
+      measure();
+    },
     reset() {
       lastPane = panes[0];
       for (const pane of panes) pane.view = initialView;

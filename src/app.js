@@ -2,6 +2,7 @@ import { compileExpression, ExpressionSyntaxError } from "./expression/index.ts"
 import { renderDirect } from "./render/direct.ts";
 import { createNavigation } from "./view/navigation.js";
 import { createPngExport } from "./export/png.js";
+import { createComparison } from "./view/comparison.js";
 
 const fileInput = document.querySelector("#image-file");
 const filename = document.querySelector("#filename");
@@ -17,7 +18,11 @@ const resultEmpty = document.querySelector("#result-empty");
 const sourceContext = source.getContext("2d", { willReadFrequently: true });
 const resultContext = result.getContext("2d");
 const countFormat = new Intl.NumberFormat("fr-FR");
-const navigation = createNavigation(document.querySelector(".previews"), document.querySelector("#sync-views"));
+const syncViews = document.querySelector("#sync-views");
+const navigation = createNavigation(document.querySelector(".previews"), syncViews);
+const comparison = createComparison({
+  source, result, navigation, sync: syncViews, toggle: document.querySelector("#compare-views"),
+});
 const pngExport = createPngExport({
   canvas: result,
   button: document.querySelector("#export-png"),
@@ -46,6 +51,7 @@ function render() {
     resultContext.putImageData(new ImageData(image.data, image.width, image.height), 0, 0);
     result.hidden = false;
     resultEmpty.hidden = true;
+    comparison.refresh();
     navigation.measure();
 
     const skipped = [];
@@ -59,6 +65,7 @@ function render() {
   } catch (error) {
     result.hidden = true;
     resultEmpty.hidden = false;
+    comparison.refresh();
     navigation.measure();
     if (error instanceof ExpressionSyntaxError) {
       expression.setAttribute("aria-invalid", "true");
@@ -83,6 +90,7 @@ fileInput.addEventListener("change", async () => {
   dimensions.textContent = "";
   filename.textContent = file.name;
   showStatus("Ouverture de l’image…");
+  comparison.reset();
   navigation.reset();
 
   let bitmap;
