@@ -14,6 +14,7 @@ const assets = new Map([
   ["/src/expression/index.ts", ["src/expression/index.ts", "text/javascript"]],
   ["/src/expression/composition.ts", ["src/expression/composition.ts", "text/javascript"]],
   ["/src/expression/composition-ui.js", ["src/expression/composition-ui.js", "text/javascript"]],
+  ["/src/expression/composition-order.js", ["src/expression/composition-order.js", "text/javascript"]],
   ["/src/expression/lexer.ts", ["src/expression/lexer.ts", "text/javascript"]],
   ["/src/math/complex.ts", ["src/math/complex.ts", "text/javascript"]],
 ]);

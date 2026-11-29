@@ -1,4 +1,5 @@
 import { compileComposition, compositionPresets } from "./composition.ts";
+import { moveStep } from "./composition-order.js";
 
 export function createCompositionControls(form, expression) {
   const enabled = form.querySelector("#composition-enabled");
@@ -13,15 +14,37 @@ export function createCompositionControls(form, expression) {
   const labels = new Map(compositionPresets.map(({ id, label }) => [id, label]));
   const buttons = new Map();
   let selected = [];
+  let dragged = null;
+  let dropTarget = null;
   let compiled = compileComposition(selected);
 
   function updateChain() {
     compiled = compileComposition(selected);
     formula.textContent = compiled.formula;
     empty.hidden = selected.length > 0;
-    chain.replaceChildren(...selected.map((id) => {
+    chain.replaceChildren(...selected.map((id, index) => {
       const step = document.createElement("li");
-      step.textContent = labels.get(id);
+      const row = document.createElement("div");
+      const controls = document.createElement("div");
+      row.className = "composition-step";
+      row.draggable = selected.length > 1;
+      row.dataset.compositionStep = id;
+      row.append(labels.get(id));
+      controls.className = "composition-order";
+
+      for (const [action, title, offset] of [["up", "Monter", -1], ["down", "Descendre", 1]]) {
+        const button = document.createElement("button");
+        button.type = "button";
+        button.dataset.direction = action;
+        button.textContent = title;
+        button.setAttribute("aria-label", title + " " + labels.get(id));
+        button.disabled = index + offset < 0 || index + offset >= selected.length;
+        button.addEventListener("click", () => reorder(index, index + offset, id, action));
+        controls.append(button);
+      }
+
+      row.append(controls);
+      step.append(row);
       return step;
     }));
 
@@ -31,6 +54,59 @@ export function createCompositionControls(form, expression) {
       button.textContent = index === -1 ? labels.get(id) : labels.get(id) + " · " + (index + 1);
     }
   }
+
+  function reorder(from, to, id, action) {
+    const next = moveStep(selected, from, to);
+    if (next === selected) return;
+    selected = next;
+    updateChain();
+    if (action) {
+      const buttons = [...chain.querySelectorAll('[data-composition-step="' + id + '"] button:not(:disabled)')];
+      (buttons.find((button) => button.dataset.direction === action) ?? buttons[0])?.focus();
+    }
+  }
+
+  function targetRow(event) {
+    return event.target.closest("[data-composition-step]");
+  }
+
+  function clearDrag() {
+    dropTarget?.classList.remove("drop-target");
+    dropTarget = null;
+    dragged = null;
+  }
+
+  chain.addEventListener("dragstart", (event) => {
+    const row = targetRow(event);
+    if (!row || !row.draggable) return;
+    dragged = row.dataset.compositionStep;
+    event.dataTransfer.effectAllowed = "move";
+    event.dataTransfer.setData("text/plain", dragged);
+  });
+
+  chain.addEventListener("dragover", (event) => {
+    const row = targetRow(event);
+    if (!dragged || !row) return;
+    event.preventDefault();
+    event.dataTransfer.dropEffect = "move";
+    if (dropTarget !== row) {
+      dropTarget?.classList.remove("drop-target");
+      dropTarget = row;
+      row.classList.add("drop-target");
+    }
+  });
+
+  chain.addEventListener("drop", (event) => {
+    const row = targetRow(event);
+    if (!dragged || !row) return;
+    event.preventDefault();
+    const from = selected.indexOf(dragged);
+    const to = selected.indexOf(row.dataset.compositionStep);
+    clearDrag();
+    reorder(from, to);
+  });
+
+  chain.addEventListener("dragend", clearDrag);
 
   for (const { id, label } of compositionPresets) {
     const button = document.createElement("button");

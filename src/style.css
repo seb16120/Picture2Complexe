@@ -170,6 +170,25 @@ header p {
 
 .composition-chain:empty { display: none; }
 
+.composition-chain { display: grid; gap: 5px; }
+
+.composition-step {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 4px 8px;
+  border-bottom: 1px solid #d8e2db;
+  padding: 3px 0;
+}
+
+.composition-step[draggable="true"] { cursor: grab; }
+.composition-step.drop-target { outline: 2px solid #117c66; outline-offset: 2px; }
+.composition-order { display: inline-flex; gap: 4px; }
+.composition-order button { min-height: 32px; padding: 3px 7px; font-size: .82rem; }
+.composition-order button:disabled { opacity: .5; cursor: default; }
+
+
 .composition-empty {
   margin: 0;
   font-size: .85rem;

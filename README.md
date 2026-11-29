@@ -1,6 +1,13 @@
 # Picture2Complexe
 Complex image transformation studio with adaptive rendering, localized AI upscaling and GPU acceleration.
 
+## V0.1.6 · Réorganisation de la chaîne
+
+Glisse une fonction sur une autre pour changer sa position. Les boutons
+**Monter** et **Descendre** offrent le même contrôle au clavier et au tactile.
+La numérotation et la formule suivent immédiatement le nouvel ordre. Clique
+sur **Transformer** pour actualiser le résultat.
+
 ## V0.1.5 · Composition de fonctions
 
 Active **Composer des fonctions**, puis sélectionne les fonctions dans l’ordre
