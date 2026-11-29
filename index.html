@@ -36,8 +36,20 @@
           <button id="render" class="primary" type="submit" disabled>Transformer</button>
         </div>
         <div class="presets" id="manual-presets" aria-label="Fonctions prédéfinies">
-          <button type="button" data-expression="z">Identité</button>
-          <button type="button" data-expression="i*z">Rotation +90°</button>
+          <button type="button" data-expression="z" data-inverse-preset="identity" aria-pressed="false">Identité</button>
+          <button type="button" data-expression="i*z" data-inverse-preset="rotate90" aria-pressed="false">Rotation +90°</button>
+          <button type="button" data-expression="exp(i*pi/6)*z" data-inverse-preset="rotate30" aria-pressed="false">Rotation +30°</button>
+        </div>
+        <div class="sampling-control" id="sampling-control">
+          <label for="sampling-method">Mode de rendu</label>
+          <select id="sampling-method" aria-describedby="sampling-help" disabled>
+            <option value="direct">Transport direct</option>
+            <option value="nearest">Plus proche (inverse)</option>
+            <option value="bilinear">Bilinéaire</option>
+            <option value="bicubic">Bicubique</option>
+            <option value="lanczos">Lanczos</option>
+          </select>
+          <span id="sampling-help">Choisis un préréglage pour activer les filtres.</span>
         </div>
         <div class="composition-builder" id="composition-builder" hidden>
           <div class="composition-palette" id="composition-palette" role="group" aria-label="Fonctions à composer"></div>

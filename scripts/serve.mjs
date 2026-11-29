@@ -11,6 +11,8 @@ const assets = new Map([
   ["/src/view/navigation.js", ["src/view/navigation.js", "text/javascript"]],
   ["/src/view/comparison.js", ["src/view/comparison.js", "text/javascript"]],
   ["/src/render/direct.ts", ["src/render/direct.ts", "text/javascript"]],
+  ["/src/render/inverse.ts", ["src/render/inverse.ts", "text/javascript"]],
+  ["/src/render/interpolation.ts", ["src/render/interpolation.ts", "text/javascript"]],
   ["/src/expression/index.ts", ["src/expression/index.ts", "text/javascript"]],
   ["/src/expression/composition.ts", ["src/expression/composition.ts", "text/javascript"]],
   ["/src/expression/composition-ui.js", ["src/expression/composition-ui.js", "text/javascript"]],

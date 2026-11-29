@@ -1,6 +1,21 @@
 # Picture2Complexe
 Complex image transformation studio with adaptive rendering, localized AI upscaling and GPU acceleration.
 
+## V0.2.1 · Filtres d’interpolation
+
+Choisis **Identité**, **Rotation +90°** ou **Rotation +30°**, puis un filtre.
+Les modes **Plus proche**, **Bilinéaire**, **Bicubique** (Catmull–Rom) et
+**Lanczos** (rayon 3) échantillonnent l’image source avec l’inverse connu
+du préréglage. La rotation de 30° permet de voir la différence entre les
+filtres. Tu peux alterner les filtres en gardant le même zoom et cadrage
+d’aperçu. L’export PNG correspond au dernier rendu affiché.
+
+Le **Transport direct** est le réglage initial et s’applique aussi aux
+expressions libres et aux compositions. Les filtres gardent le cadre de
+sortie. Ils interpolent les couleurs sRGB en lumière linéaire avec alpha
+prémultiplié. Les contributions hors de l’image sont transparentes. Le
+préfiltrage pour la réduction et l’antialiasing adaptatif suivent en V0.2.2.
+
 ## V0.2.0 · Demande de résolution locale
 
 `measureDemandAt` dans `src/math/resolution.ts` estime le jacobien réel de

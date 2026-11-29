@@ -1,5 +1,6 @@
 import { compileExpression, ExpressionSyntaxError } from "./expression/index.ts";
 import { renderDirect } from "./render/direct.ts";
+import { getInversePreset, renderInverse } from "./render/inverse.ts";
 import { createCompositionControls } from "./expression/composition-ui.js";
 import { createNavigation } from "./view/navigation.js";
 import { createPngExport } from "./export/png.js";
@@ -11,6 +12,10 @@ const form = document.querySelector("#transform-form");
 const expression = document.querySelector("#expression");
 const renderButton = document.querySelector("#render");
 const composition = createCompositionControls(form, expression);
+const presets = [...form.querySelectorAll("[data-inverse-preset]")];
+const sampling = form.querySelector("#sampling-method");
+const samplingControl = form.querySelector("#sampling-control");
+const samplingHelp = form.querySelector("#sampling-help");
 const status = document.querySelector("#status");
 const dimensions = document.querySelector("#dimensions");
 const source = document.querySelector("#source");
@@ -32,6 +37,8 @@ const pngExport = createPngExport({
   status: document.querySelector("#export-status"),
 });
 
+let selectedPreset = null;
+let preferredSampling = "direct";
 let sourcePixels = null;
 let importVersion = 0;
 
@@ -40,14 +47,32 @@ function showStatus(message, error = false) {
   status.classList.toggle("error", error);
 }
 
+function activeInverse() {
+  if (composition.active || selectedPreset?.dataset.expression !== expression.value) return undefined;
+  return getInversePreset(selectedPreset.dataset.inversePreset);
+}
+
+function updateSamplingControls() {
+  const available = Boolean(activeInverse());
+  samplingControl.hidden = composition.active;
+  sampling.disabled = !available;
+  sampling.value = available ? preferredSampling : "direct";
+  samplingHelp.hidden = available;
+  for (const preset of presets) {
+    preset.setAttribute("aria-pressed", String(available && preset === selectedPreset));
+  }
+}
+
 function render() {
   if (!sourcePixels) return;
 
   pngExport.clear();
   expression.removeAttribute("aria-invalid");
   try {
-    const transform = composition.active ? composition.compiled : compileExpression(expression.value);
-    const image = renderDirect(sourcePixels, transform);
+    const inverse = preferredSampling !== "direct" ? activeInverse() : undefined;
+    const image = inverse
+      ? renderInverse(sourcePixels, inverse, preferredSampling)
+      : renderDirect(sourcePixels, composition.active ? composition.compiled : compileExpression(expression.value));
     result.width = image.width;
     result.height = image.height;
     resultContext.putImageData(new ImageData(image.data, image.width, image.height), 0, 0);
@@ -62,7 +87,8 @@ function render() {
     }
     if (image.outside) skipped.push(countFormat.format(image.outside) + " hors cadre");
     if (image.collisions) skipped.push(countFormat.format(image.collisions) + " en collision");
-    showStatus(skipped.length ? "Pixels ignorés · " + skipped.join(" · ") : "");
+    const skippedTitle = inverse ? "Pixels de sortie transparents" : "Pixels ignorés";
+    showStatus(skipped.length ? skippedTitle + " · " + skipped.join(" · ") : "");
     pngExport.ready(filename.textContent);
   } catch (error) {
     result.hidden = true;
@@ -123,10 +149,26 @@ form.addEventListener("submit", (event) => {
   render();
 });
 
-for (const preset of document.querySelectorAll("[data-expression]")) {
+expression.addEventListener("input", () => {
+  selectedPreset = null;
+  updateSamplingControls();
+});
+
+document.querySelector("#composition-enabled").addEventListener("change", updateSamplingControls);
+sampling.addEventListener("change", () => {
+  if (sampling.disabled) return;
+  preferredSampling = sampling.value;
+  render();
+});
+
+for (const preset of presets) {
   preset.addEventListener("click", () => {
+    selectedPreset = preset;
     expression.value = preset.dataset.expression;
     expression.removeAttribute("aria-invalid");
+    updateSamplingControls();
     render();
   });
 }
+
+updateSamplingControls();
