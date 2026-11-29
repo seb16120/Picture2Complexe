@@ -50,6 +50,7 @@ export function createCompositionControls(form, expression) {
   }
 
   function setSelected(next, redraw = true) {
+    if (redraw) recordSelected();
     selected = next;
     if (redraw) {
       recordSelected();

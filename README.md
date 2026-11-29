@@ -1,6 +1,13 @@
 # Picture2Complexe
 Complex image transformation studio with adaptive rendering, localized AI upscaling and GPU acceleration.
 
+## V0.1.9 · Stabilisation du transport
+
+Les tests de rendu couvrent les deux côtés des coupures de `log` et `sqrt`,
+la transparence aux pôles et la priorité du premier pixel visible lors des
+superpositions. L’historique sépare la saisie d’un coefficient de l’action
+qui suit dans la chaîne.
+
 ## V0.1.8 · Historique de composition
 
 **Annuler** et **Rétablir** reviennent sur les ajouts, retraits, déplacements
@@ -34,7 +41,9 @@ Par exemple, exponentielle, tangente, Möbius puis sinus donnent
 Le préréglage de Möbius représente l’identité avec ses coefficients par défaut.
 La chaîne vide représente aussi l’identité. Le moteur applique toute la
 chaîne aux coordonnées et rasterise une seule fois. Désactive la composition
-pour revenir à ton expression libre.
+pour revenir à ton expression libre. Le mode composition évalue les étapes
+séparément. Une formule composée très longue ou imbriquée peut dépasser les
+limites du champ d’expression libre si tu la recopies.
 
 ## V0.1.4 · Comparateur avant/après
 
@@ -85,7 +94,7 @@ du `node.exe` fourni avec Codex et celui de `scripts/serve.mjs`. Remplace les
 deux chemins d’exemple par ceux de ton PC.
 
 ```powershell
-& "C:\chemin\vers\node.exe" "C:\chemin\vers\Picture2Complexe-v0.1.1\scripts\serve.mjs"
+& "C:\chemin\vers\node.exe" "C:\chemin\vers\Picture2Complexe\scripts\serve.mjs"
 ```
 
 Garde la fenêtre PowerShell ouverte pendant l’aperçu. `Ctrl+C` arrête le serveur.
