@@ -1,6 +1,13 @@
 # Picture2Complexe
 Complex image transformation studio with adaptive rendering, localized AI upscaling and GPU acceleration.
 
+## V0.1.3 · Export PNG
+
+Après la transformation, **Télécharger le PNG** enregistre le résultat sur
+l’appareil. Les dimensions indiquées au-dessus du résultat sont celles du
+fichier téléchargé. Le PNG conserve la transparence et le cadrage du rendu.
+Le zoom, le déplacement et la synchronisation ne changent pas le fichier.
+
 ## V0.1.2 · Navigation dans les aperçus
 
 Les deux aperçus se déplacent indépendamment au départ. Utilise la molette

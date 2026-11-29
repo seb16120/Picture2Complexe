@@ -1,6 +1,7 @@
 import { compileExpression, ExpressionSyntaxError } from "./expression/index.ts";
 import { renderDirect } from "./render/direct.ts";
 import { createNavigation } from "./view/navigation.js";
+import { createPngExport } from "./export/png.js";
 
 const fileInput = document.querySelector("#image-file");
 const filename = document.querySelector("#filename");
@@ -17,6 +18,12 @@ const sourceContext = source.getContext("2d", { willReadFrequently: true });
 const resultContext = result.getContext("2d");
 const countFormat = new Intl.NumberFormat("fr-FR");
 const navigation = createNavigation(document.querySelector(".previews"), document.querySelector("#sync-views"));
+const pngExport = createPngExport({
+  canvas: result,
+  button: document.querySelector("#export-png"),
+  dimensions: document.querySelector("#result-dimensions"),
+  status: document.querySelector("#export-status"),
+});
 
 let sourcePixels = null;
 let importVersion = 0;
@@ -29,6 +36,7 @@ function showStatus(message, error = false) {
 function render() {
   if (!sourcePixels) return;
 
+  pngExport.clear();
   expression.removeAttribute("aria-invalid");
   try {
     const transform = compileExpression(expression.value);
@@ -47,6 +55,7 @@ function render() {
     if (image.outside) skipped.push(countFormat.format(image.outside) + " hors cadre");
     if (image.collisions) skipped.push(countFormat.format(image.collisions) + " en collision");
     showStatus(skipped.length ? "Pixels ignorés · " + skipped.join(" · ") : "");
+    pngExport.ready(filename.textContent);
   } catch (error) {
     result.hidden = true;
     resultEmpty.hidden = false;
@@ -64,6 +73,7 @@ fileInput.addEventListener("change", async () => {
   const [file] = fileInput.files;
   if (!file) return;
   const version = ++importVersion;
+  pngExport.clear();
   sourcePixels = null;
   renderButton.disabled = true;
   source.hidden = true;

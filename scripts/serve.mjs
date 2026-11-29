@@ -6,6 +6,7 @@ const assets = new Map([
   ["/", ["index.html", "text/html"]],
   ["/src/style.css", ["src/style.css", "text/css"]],
   ["/src/app.js", ["src/app.js", "text/javascript"]],
+  ["/src/export/png.js", ["src/export/png.js", "text/javascript"]],
   ["/src/view/geometry.js", ["src/view/geometry.js", "text/javascript"]],
   ["/src/view/navigation.js", ["src/view/navigation.js", "text/javascript"]],
   ["/src/render/direct.ts", ["src/render/direct.ts", "text/javascript"]],

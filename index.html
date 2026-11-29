@@ -58,17 +58,21 @@
         </div>
       </figure>
       <figure>
-        <figcaption id="result-caption">Résultat</figcaption>
+        <figcaption id="result-caption">Résultat <span id="result-dimensions"></span></figcaption>
         <div class="preview" role="group" aria-labelledby="result-caption" aria-describedby="view-help" tabindex="-1">
           <p id="result-empty">Le résultat s’affichera ici.</p>
           <canvas id="result" role="img" aria-label="Image transformée" hidden></canvas>
         </div>
-        <div class="view-controls" role="group" aria-label="Navigation du résultat">
-          <button type="button" data-view-action="out" aria-label="Dézoomer le résultat" disabled>−</button>
-          <span class="view-zoom"></span>
-          <button type="button" data-view-action="in" aria-label="Zoomer le résultat" disabled>+</button>
-          <button type="button" data-view-action="reset" aria-label="Réinitialiser le résultat" disabled>Réinitialiser</button>
+        <div class="result-actions">
+          <div class="view-controls" role="group" aria-label="Navigation du résultat">
+            <button type="button" data-view-action="out" aria-label="Dézoomer le résultat" disabled>−</button>
+            <span class="view-zoom"></span>
+            <button type="button" data-view-action="in" aria-label="Zoomer le résultat" disabled>+</button>
+            <button type="button" data-view-action="reset" aria-label="Réinitialiser le résultat" disabled>Réinitialiser</button>
+          </div>
+          <button type="button" id="export-png" class="primary" disabled>Télécharger le PNG</button>
         </div>
+        <p id="export-status" class="export-status" role="status"></p>
       </figure>
     </section>
   </main>

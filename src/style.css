@@ -241,6 +241,25 @@ figcaption span {
 .view-controls button:disabled { opacity: .5; cursor: default; }
 .view-controls button:disabled:hover { background: #f2f8f4; }
 
+.result-actions {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  margin-top: 10px;
+}
+
+.result-actions .view-controls { margin-top: 0; }
+
+.export-status {
+  margin: 8px 0 0;
+  color: #a12828;
+  font-size: .9rem;
+}
+
+.export-status:empty { margin: 0; }
+
 .view-zoom {
   min-width: 3.1rem;
   color: #475e56;
