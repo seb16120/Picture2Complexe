@@ -1,5 +1,6 @@
 import { compileCompositionSteps, compositionPresets, defaultMobiusCoefficients } from "./composition.ts";
 import { moveStep } from "./composition-order.js";
+import { createHistory, recordHistory, redoHistory, undoHistory } from "./history.js";
 
 export function createCompositionControls(form, expression) {
   const enabled = form.querySelector("#composition-enabled");
@@ -9,12 +10,15 @@ export function createCompositionControls(form, expression) {
   const chain = form.querySelector("#composition-chain");
   const empty = form.querySelector("#composition-empty");
   const errorOutput = form.querySelector("#composition-error");
+  const undo = form.querySelector("#composition-undo");
+  const redo = form.querySelector("#composition-redo");
   const manualPresets = form.querySelector("#manual-presets");
   const manualLabel = form.querySelector("#manual-expression-label");
   const composedLabel = form.querySelector("#composed-expression-label");
   const labels = new Map(compositionPresets.map(({ id, label }) => [id, label]));
   const buttons = new Map();
-  let selected = [];
+  let history = createHistory([]);
+  let selected = history.present;
   let nextKey = 1;
   let compiled;
   let compileError;
@@ -35,11 +39,40 @@ export function createCompositionControls(form, expression) {
     errorOutput.textContent = compileError?.message ?? "";
   }
 
+  function updateHistoryControls() {
+    undo.disabled = history.past.length === 0;
+    redo.disabled = history.future.length === 0;
+  }
+
+  function recordSelected() {
+    history = recordHistory(history, selected);
+    updateHistoryControls();
+  }
+
   function setSelected(next, redraw = true) {
     selected = next;
-    if (redraw) updateChain();
-    else updateFormula();
+    if (redraw) {
+      recordSelected();
+      updateChain();
+    } else {
+      updateFormula();
+    }
   }
+
+  function restore(operation, button, other) {
+    recordSelected();
+    const next = operation(history);
+    if (next === history) return;
+    history = next;
+    selected = history.present;
+    updateChain();
+    updateHistoryControls();
+    if (button.disabled) other.focus();
+  }
+
+  undo.addEventListener("click", () => restore(undoHistory, undo, redo));
+  redo.addEventListener("click", () => restore(redoHistory, redo, undo));
+  form.addEventListener("submit", recordSelected);
 
   function newStep(presetId, coefficients = defaultMobiusCoefficients) {
     const step = { key: String(nextKey++), presetId };
@@ -75,6 +108,7 @@ export function createCompositionControls(form, expression) {
           ? { ...item, coefficients: { ...item.coefficients, [coefficient]: input.value } }
           : item), false);
       });
+      input.addEventListener("change", recordSelected);
       field.append(coefficient, input);
       group.append(field);
     }

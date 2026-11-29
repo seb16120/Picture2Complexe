@@ -1,6 +1,14 @@
 # Picture2Complexe
 Complex image transformation studio with adaptive rendering, localized AI upscaling and GPU acceleration.
 
+## V0.1.8 · Historique de composition
+
+**Annuler** et **Rétablir** reviennent sur les ajouts, retraits, déplacements
+et changements de coefficients. L’historique garde jusqu’à 64 états de la
+chaîne, état courant compris. Une nouvelle modification après une annulation
+efface la suite qu’on pouvait rétablir. Les images restent en dehors de
+l’historique. Clique sur **Transformer** pour appliquer la chaîne restaurée.
+
 ## V0.1.7 · Occurrences et coefficients
 
 **Répéter** insère une copie juste après l’étape choisie. **Retirer**
