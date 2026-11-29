@@ -5,6 +5,7 @@
   "type": "module",
   "scripts": {
     "start": "node scripts/serve.mjs",
+    "build:wasm": "cargo build --offline --locked --release --target wasm32-unknown-unknown --manifest-path native/Cargo.toml",
     "test": "node --test"
   }
 }

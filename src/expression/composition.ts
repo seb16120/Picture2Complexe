@@ -3,6 +3,7 @@ import type { Complex, ComplexValue } from "../math/complex.ts";
 import { compileExpression, ExpressionSyntaxError } from "./index.ts";
 import type { CompiledExpression } from "./index.ts";
 import { tokenize } from "./lexer.ts";
+import { emit, instruction } from "./program.ts";
 
 export type MobiusCoefficients = Readonly<{ a: string; b: string; c: string; d: string }>;
 
@@ -77,14 +78,19 @@ function evaluateCoefficient(source: string, name: keyof MobiusCoefficients, pos
 }
 
 function compileMobiusStep({ a, b, c, d }: MobiusCoefficients, position: number): CompiledExpression {
-  const evaluate = compileMobius(
+  const coefficients = [
     evaluateCoefficient(a, "a", position),
     evaluateCoefficient(b, "b", position),
     evaluateCoefficient(c, "c", position),
     evaluateCoefficient(d, "d", position),
-  );
+  ] as const;
+  const evaluate = compileMobius(...coefficients);
   if (evaluate === null) throw new RangeError(`Étape ${position}, Möbius : le déterminant ad − bc doit être non nul.`);
-  return { evaluate };
+  const program: number[] = [];
+  emit(program, instruction.variable);
+  for (const coefficient of coefficients) emit(program, instruction.constant, coefficient.re, coefficient.im);
+  emit(program, instruction.mobius);
+  return { evaluate, program: Object.freeze(program) };
 }
 
 function compileChain(steps: readonly CompositionStep[], allowRepetition: boolean): CompiledComposition {
@@ -109,8 +115,21 @@ function compileChain(steps: readonly CompositionStep[], allowRepetition: boolea
     formula = preset.format(formula, coefficients);
   }
 
+  let cachedProgram: readonly number[] | undefined;
   return {
     formula,
+    get program() {
+      if (cachedProgram) return cachedProgram;
+      const words: number[] = [];
+      for (const stage of stages) {
+        if (!stage.program) return undefined;
+        if (words.length) emit(words, instruction.stage);
+        for (const word of stage.program) words.push(word);
+      }
+      if (words.length === 0) emit(words, instruction.variable);
+      cachedProgram = Object.freeze(words);
+      return cachedProgram;
+    },
     evaluate(z) {
       if (!isFiniteComplex(z)) return null;
 

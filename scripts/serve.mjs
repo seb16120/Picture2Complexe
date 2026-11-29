@@ -11,9 +11,12 @@ const assets = new Map([
   ["/src/view/navigation.js", ["src/view/navigation.js", "text/javascript"]],
   ["/src/view/comparison.js", ["src/view/comparison.js", "text/javascript"]],
   ["/src/render/direct.ts", ["src/render/direct.ts", "text/javascript"]],
+  ["/src/render/wasm.js", ["src/render/wasm.js", "text/javascript"]],
+  ["/engine.wasm", ["native/target/wasm32-unknown-unknown/release/picture2complexe_engine.wasm", "application/wasm"]],
   ["/src/render/inverse.ts", ["src/render/inverse.ts", "text/javascript"]],
   ["/src/render/interpolation.ts", ["src/render/interpolation.ts", "text/javascript"]],
   ["/src/expression/index.ts", ["src/expression/index.ts", "text/javascript"]],
+  ["/src/expression/program.ts", ["src/expression/program.ts", "text/javascript"]],
   ["/src/expression/composition.ts", ["src/expression/composition.ts", "text/javascript"]],
   ["/src/expression/composition-ui.js", ["src/expression/composition-ui.js", "text/javascript"]],
   ["/src/expression/composition-order.js", ["src/expression/composition-order.js", "text/javascript"]],
@@ -36,14 +39,19 @@ const server = createServer(async (request, response) => {
 
   try {
     const [path, mime] = asset;
-    const source = await readFile(new URL("../" + path, import.meta.url), "utf8");
-    const body = path.endsWith(".ts") ? stripTypeScriptTypes(source) : source;
+    const binary = mime === "application/wasm";
+    const source = await readFile(new URL("../" + path, import.meta.url));
+    const body = path.endsWith(".ts") ? stripTypeScriptTypes(source.toString("utf8")) : source;
     response.writeHead(200, {
-      "Content-Type": mime + "; charset=utf-8",
-      "Content-Security-Policy": "default-src 'self'; connect-src 'none'; object-src 'none'; form-action 'none'",
+      "Content-Type": binary ? mime : mime + "; charset=utf-8",
+      "Content-Security-Policy": "default-src 'self'; script-src 'self' 'wasm-unsafe-eval'; connect-src 'self'; object-src 'none'; form-action 'none'",
       "X-Content-Type-Options": "nosniff",
     }).end(body);
   } catch (error) {
+    if (error.code === "ENOENT") {
+      response.writeHead(404).end();
+      return;
+    }
     console.error(error);
     response.writeHead(500).end();
   }

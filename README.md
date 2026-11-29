@@ -1,6 +1,30 @@
 # Picture2Complexe
 Complex image transformation studio with adaptive rendering, localized AI upscaling and GPU acceleration.
 
+## Branche expérimentale · Rendu Rust et WebAssembly
+
+Cette branche fait tourner les boucles de rendu direct et inverse dans le
+navigateur via un module WebAssembly compilé en Rust. Le parseur TypeScript
+valide les expressions et transmet leurs instructions à Rust. Les
+compositions, les filtres, la transparence et le préfiltrage sont pris en
+charge. Les chemins TypeScript restent disponibles comme référence et
+secours si le module est absent ou indisponible.
+
+Avec Node.js 24 et Rust via rustup, construis la cible déclarée dans
+`rust-toolchain.toml`, puis lance le studio et la suite de tests.
+
+```powershell
+npm run build:wasm
+node --test
+node scripts/serve.mjs
+```
+
+Le serveur fournit le module WebAssembly. Les pixels restent dans le
+navigateur. Le planificateur multirésolution, les commandes du studio et
+l’export restent en TypeScript/JavaScript. La suite compare les deux rendus
+sur les mêmes images. Elle signale les tests WebAssembly comme ignorés si
+le module n’a pas encore été construit.
+
 ## V0.2.3 · Planification multirésolution
 
 `planImageResolution` estime la demande locale en pixels à partir de la

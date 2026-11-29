@@ -1,17 +1,20 @@
 import * as math from "../math/complex.ts";
 import type { Complex, ComplexValue } from "../math/complex.ts";
 import { ExpressionSyntaxError, tokenize } from "./lexer.ts";
+import { emit, instruction } from "./program.ts";
 import type { Token } from "./lexer.ts";
 
 export { ExpressionSyntaxError };
 
 type BinaryOperation = {
+  opcode: number;
   precedence: number;
   rightAssociative?: true;
   apply: (left: Complex, right: Complex) => ComplexValue;
 };
 
 type Builtin = {
+  opcode: number;
   arity: number;
   apply: (args: Complex[]) => ComplexValue;
 };
@@ -29,27 +32,27 @@ const MIN_PRECEDENCE = 1;
 const UNARY_PRECEDENCE = 3;
 
 const operators = new Map<Token["kind"], BinaryOperation>([
-  ["+", { precedence: 1, apply: math.add }],
-  ["-", { precedence: 1, apply: math.subtract }],
-  ["*", { precedence: 2, apply: math.multiply }],
-  ["/", { precedence: 2, apply: math.divide }],
-  ["^", { precedence: 4, rightAssociative: true, apply: math.power }],
+  ["+", { precedence: 1, opcode: instruction.add, apply: math.add }],
+  ["-", { precedence: 1, opcode: instruction.subtract, apply: math.subtract }],
+  ["*", { precedence: 2, opcode: instruction.multiply, apply: math.multiply }],
+  ["/", { precedence: 2, opcode: instruction.divide, apply: math.divide }],
+  ["^", { precedence: 4, rightAssociative: true, opcode: instruction.power, apply: math.power }],
 ]);
 
-function unary(apply: (value: Complex) => ComplexValue): Builtin {
-  return { arity: 1, apply: ([value]) => apply(value) };
+function unary(opcode: number, apply: (value: Complex) => ComplexValue): Builtin {
+  return { opcode, arity: 1, apply: ([value]) => apply(value) };
 }
 
 const builtins = new Map<string, Builtin>([
-  ["exp", unary(math.exp)],
-  ["log", unary(math.log)],
-  ["sqrt", unary(math.sqrt)],
-  ["sin", unary(math.sin)],
-  ["cos", unary(math.cos)],
-  ["tan", unary(math.tan)],
-  ["conj", unary(math.conjugate)],
-  ["abs", unary(math.modulus)],
-  ["mobius", { arity: 5, apply: ([z, a, b, c, d]) => math.mobius(z, a, b, c, d) }],
+  ["exp", unary(instruction.exp, math.exp)],
+  ["log", unary(instruction.log, math.log)],
+  ["sqrt", unary(instruction.sqrt, math.sqrt)],
+  ["sin", unary(instruction.sin, math.sin)],
+  ["cos", unary(instruction.cos, math.cos)],
+  ["tan", unary(instruction.tan, math.tan)],
+  ["conj", unary(instruction.conjugate, math.conjugate)],
+  ["abs", unary(instruction.abs, math.modulus)],
+  ["mobius", { opcode: instruction.mobius, arity: 5, apply: ([z, a, b, c, d]) => math.mobius(z, a, b, c, d) }],
 ]);
 
 function parse(source: string): Ast {
@@ -152,13 +155,62 @@ function evaluate(ast: Ast, z: Complex): ComplexValue {
   }
 }
 
+function dependsOnZ(ast: Ast): boolean {
+  switch (ast.kind) {
+    case "variable": return true;
+    case "negative": return dependsOnZ(ast.operand);
+    case "binary": return dependsOnZ(ast.left) || dependsOnZ(ast.right);
+    case "call": return ast.args.some(dependsOnZ);
+    default: return false;
+  }
+}
+
+function emitProgram(ast: Ast, program: number[]): void {
+  if (!dependsOnZ(ast)) {
+    const fixed = evaluate(ast, math.complex(0));
+    if (fixed !== null) {
+      emit(program, instruction.constant, fixed.re, fixed.im);
+      return;
+    }
+  }
+
+  switch (ast.kind) {
+    case "number": emit(program, instruction.constant, ast.value); break;
+    case "imaginaryUnit": emit(program, instruction.constant, 0, 1); break;
+    case "variable": emit(program, instruction.variable); break;
+    case "negative":
+      emitProgram(ast.operand, program);
+      emit(program, instruction.negate);
+      break;
+    case "binary":
+      emitProgram(ast.left, program);
+      emitProgram(ast.right, program);
+      emit(program, ast.operation.opcode);
+      break;
+    case "call":
+      for (const arg of ast.args) emitProgram(arg, program);
+      emit(program, ast.builtin.opcode);
+      break;
+  }
+}
+
 export type CompiledExpression = Readonly<{
+  program?: readonly number[];
   evaluate(z: Complex): ComplexValue;
 }>;
 
 export function compileExpression(source: string): CompiledExpression {
   const ast = parse(source);
+  let program: readonly number[] | undefined;
   return {
+    get program() {
+      if (!program) {
+        const words: number[] = [];
+        emitProgram(ast, words);
+        program = Object.freeze(words);
+      }
+      return program;
+    },
     evaluate(z) {
       return math.isFiniteComplex(z) ? evaluate(ast, z) : null;
     },

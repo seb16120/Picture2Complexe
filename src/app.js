@@ -1,5 +1,6 @@
 import { compileExpression, ExpressionSyntaxError } from "./expression/index.ts";
 import { renderDirect } from "./render/direct.ts";
+import { loadWasmRenderer } from "./render/wasm.js";
 import { getInversePreset, renderInverse } from "./render/inverse.ts";
 import { createCompositionControls } from "./expression/composition-ui.js";
 import { createNavigation } from "./view/navigation.js";
@@ -39,6 +40,9 @@ const pngExport = createPngExport({
   status: document.querySelector("#export-status"),
 });
 
+const wasmRenderer = await loadWasmRenderer();
+const engineLabel = document.querySelector("#render-engine");
+
 let selectedPreset = null;
 let preferredSampling = "direct";
 let sourcePixels = null;
@@ -74,14 +78,24 @@ function render() {
   expression.removeAttribute("aria-invalid");
   try {
     const inverse = preferredSampling !== "direct" ? activeInverse() : undefined;
-    const image = inverse
-      ? renderInverse(sourcePixels, inverse, preferredSampling, prefilter.checked ? inverse.footprint : 1)
-      : renderDirect(sourcePixels, composition.active ? composition.compiled : compileExpression(expression.value));
+    let nativeImage;
+    let image;
+    if (inverse) {
+      const footprint = prefilter.checked ? inverse.footprint : 1;
+      nativeImage = wasmRenderer?.inverse(sourcePixels, selectedPreset.dataset.inversePreset, preferredSampling, footprint);
+      image = nativeImage ?? renderInverse(sourcePixels, inverse, preferredSampling, footprint);
+    } else {
+      const transform = composition.active ? composition.compiled : compileExpression(expression.value);
+      nativeImage = wasmRenderer?.direct(sourcePixels, transform);
+      image = nativeImage ?? renderDirect(sourcePixels, transform);
+    }
     result.width = image.width;
     result.height = image.height;
     resultContext.putImageData(new ImageData(image.data, image.width, image.height), 0, 0);
     result.hidden = false;
     resultEmpty.hidden = true;
+    engineLabel.textContent = nativeImage ? "Moteur Rust (WebAssembly)" : "Moteur TypeScript";
+    engineLabel.hidden = false;
     comparison.refresh();
     navigation.measure();
 

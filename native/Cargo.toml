@@ -1,0 +1,15 @@
+[package]
+name = "picture2complexe-engine"
+version = "0.2.3"
+edition = "2024"
+rust-version = "1.100"
+publish = false
+
+[lib]
+crate-type = ["cdylib"]
+
+[profile.release]
+lto = true
+codegen-units = 1
+panic = "abort"
+strip = "symbols"
