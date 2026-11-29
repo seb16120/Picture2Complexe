@@ -7,9 +7,19 @@ Complex image transformation studio with adaptive rendering, localized AI upscal
 fonction et partage l’image source en tuiles. Les niveaux proposés sont
 ×1, ×2 et ×4. Le plan sonde jusqu’à neuf points par tuile et affine
 lorsque les mesures varient ou combinent des points valides et indéfinis.
-Les dimensions visées sont de 16 à 128 pixels, avec un budget par défaut
-de 256 tuiles. Les tuiles que le budget empêche d’affiner sont signalées,
-ainsi que les demandes inconnues et celles au-delà de ×4.
+Les dimensions visées sont de 16 à 128 pixels. Le plafond de planification
+est de 2 048 tuiles jusqu’à 3 mégapixels et de 1 024 jusqu’à 12 mégapixels.
+Au-delà, il suit la grille nécessaire pour rester à 128 pixels par axe,
+dans la limite du format 8K DCI. Pour une image 8K UHD de 7 680 × 4 320
+pixels, la grille contient 2 040 tuiles (60 × 34).
+
+Le budget de temps de cette étape est de 333 ms. Il passe à 500 ms à partir
+du nombre de pixels de la 8K UHD. Les sondes et subdivisions s’arrêtent à
+l’approche de l’échéance, avec une marge pour restituer la
+géométrie. Un plan interrompu conserve la couverture de l’image et signale
+les tuiles à affiner ou à sonder. Les mesures en cours se terminent avant
+la vérification suivante. Les demandes inconnues ou au-delà de ×4 restent
+signalées.
 
 ```typescript
 import { compileExpression } from "./src/expression/index.ts";

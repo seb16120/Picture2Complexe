@@ -5,7 +5,7 @@ export type ResolutionTile = TileBounds & Readonly<{
   maxDemand: number | null;
   status: "known" | "partial" | "unknown";
   demandCapped: boolean;
-  limit: "tile-budget" | "minimum-size" | null;
+  limit: "tile-budget" | "time-budget" | "minimum-size" | null;
 }>;
 
 export type ResolutionPlanOptions = Readonly<{
@@ -13,6 +13,7 @@ export type ResolutionPlanOptions = Readonly<{
   maxTileSize?: number;
   relativeVariation?: number;
   maxTiles?: number;
+  timeBudgetMs?: number;
   previousTiles?: readonly ResolutionTile[];
   hysteresis?: number;
 }>;
@@ -21,6 +22,7 @@ export type ResolutionPlan = Readonly<{
   tiles: readonly ResolutionTile[];
   sampleCount: number;
   tileLimitReached: boolean;
+  timeLimitReached: boolean;
 }>;
 
 type DemandSample = (x: number, y: number) => number | null;
@@ -38,7 +40,7 @@ function probeAxis(start: number, size: number): number[] {
   return size > 2 ? [start, start + Math.floor((size - 1) / 2), end] : size === 2 ? [start, end] : [start];
 }
 
-function probeTile(tile: TileBounds, sample: DemandSample) {
+function probeTile(tile: TileBounds, sample: (x: number, y: number) => number | null | undefined) {
   let minimum = Infinity;
   let maximum = -Infinity;
   let missing = false;
@@ -46,6 +48,10 @@ function probeTile(tile: TileBounds, sample: DemandSample) {
   for (const y of probeAxis(tile.y, tile.height)) {
     for (const x of probeAxis(tile.x, tile.width)) {
       const value = sample(x, y);
+      if (value === undefined) {
+        const status = maximum === -Infinity ? "unknown" : "partial";
+        return { minimum, maximum, status, interrupted: true } as const;
+      }
       if (value === null) {
         missing = true;
       } else {
@@ -56,7 +62,29 @@ function probeTile(tile: TileBounds, sample: DemandSample) {
   }
 
   const status = maximum === -Infinity ? "unknown" : missing ? "partial" : "known";
-  return { minimum, maximum, status } as const;
+  return { minimum, maximum, status, interrupted: false } as const;
+}
+
+function baseTiles(width: number, height: number, minSize: number, maxSize: number, budget: number): TileBounds[] {
+  const columns = Math.ceil(width / maxSize);
+  const rows = Math.ceil(height / maxSize);
+  if (columns > Math.floor(budget / rows)
+    || (columns > 1 && Math.floor(width / columns) < minSize)
+    || (rows > 1 && Math.floor(height / rows) < minSize)) return [{ x: 0, y: 0, width, height }];
+
+  const tiles: TileBounds[] = [];
+  let y = 0;
+  for (let row = 0; row < rows; row += 1) {
+    const tileHeight = Math.floor(height / rows) + Number(row < height % rows);
+    let x = 0;
+    for (let column = 0; column < columns; column += 1) {
+      const tileWidth = Math.floor(width / columns) + Number(column < width % columns);
+      tiles.push({ x, y, width: tileWidth, height: tileHeight });
+      x += tileWidth;
+    }
+    y += tileHeight;
+  }
+  return tiles;
 }
 
 function splitTile(tile: TileBounds, splitX: boolean, splitY: boolean): TileBounds[] {
@@ -105,32 +133,46 @@ export function planDemandTiles(
   const relativeVariation = options.relativeVariation ?? 0.25;
   const maxTiles = options.maxTiles ?? 256;
   const hysteresis = options.hysteresis ?? 0.1;
+  const timeBudgetMs = options.timeBudgetMs;
   if (!isPositiveInteger(minTileSize) || !isPositiveInteger(maxTileSize) || minTileSize > maxTileSize
     || !isPositiveInteger(maxTiles) || !(relativeVariation >= 0 && relativeVariation <= 1)
-    || !(hysteresis >= 0 && hysteresis < 1)) {
+    || !(hysteresis >= 0 && hysteresis < 1)
+    || (timeBudgetMs !== undefined && (!Number.isFinite(timeBudgetMs) || timeBudgetMs < 0))) {
     throw new RangeError("Options du plan de résolution invalides.");
   }
 
+  // Reserve a little time to return the remaining geometry after stopping probes.
+  const deadline = timeBudgetMs === undefined ? undefined
+    : performance.now() + timeBudgetMs - Math.min(12, timeBudgetMs * 0.05);
+  const outOfTime = () => deadline !== undefined && performance.now() >= deadline;
   const previous = new Map(options.previousTiles?.map((tile) => [boundsKey(tile), tile.scale]));
   const cache = new Map<string, number | null>();
-  function sampleOnce(x: number, y: number): number | null {
+  function sampleOnce(x: number, y: number): number | null | undefined {
     const key = x + "," + y;
     const existing = cache.get(key);
     if (existing !== undefined) return existing;
+    if (outOfTime()) return undefined;
     const observed = sample(x, y);
     const demand = observed !== null && Number.isFinite(observed) && observed >= 0 ? observed : null;
     cache.set(key, demand);
     return demand;
   }
 
-  const pending: TileBounds[] = [{ x: 0, y: 0, width, height }];
+  const pending = baseTiles(width, height, minTileSize, maxTileSize, maxTiles);
   const tiles: ResolutionTile[] = [];
-  let leafCount = 1;
+  let leafCount = pending.length;
   let tileLimitReached = false;
+  let timeLimitReached = false;
 
   for (let index = 0; index < pending.length; index += 1) {
     const tile = pending[index];
-    const { minimum, maximum, status } = probeTile(tile, sampleOnce);
+    if (timeLimitReached || outOfTime()) {
+      timeLimitReached = true;
+      tiles.push({ ...tile, scale: null, maxDemand: null, status: "unknown", demandCapped: false, limit: "time-budget" });
+      continue;
+    }
+
+    const { minimum, maximum, status, interrupted } = probeTile(tile, sampleOnce);
     const hasVariation = maximum > 0 && (maximum - minimum) / maximum > relativeVariation;
     const refineDemand = status === "partial" || hasVariation;
     const refineX = refineDemand || tile.width > maxTileSize;
@@ -139,7 +181,9 @@ export function planDemandTiles(
     let splitY = refineY && Math.floor(tile.height / 2) >= minTileSize;
     const canSplit = splitX || splitY;
 
-    if (canSplit && leafCount < maxTiles) {
+    const canRefine = canSplit && leafCount < maxTiles;
+    timeLimitReached = interrupted || (canRefine && outOfTime());
+    if (canRefine && !timeLimitReached) {
       // Replace one scheduled leaf with two or four children without exceeding the remaining budget.
       if (splitX && splitY && maxTiles - leafCount < 3) {
         splitX = tile.width >= tile.height;
@@ -151,7 +195,8 @@ export function planDemandTiles(
       continue;
     }
 
-    const limit = canSplit ? "tile-budget" : refineX || refineY ? "minimum-size" : null;
+    const limit = timeLimitReached ? "time-budget"
+      : canSplit ? "tile-budget" : refineX || refineY ? "minimum-size" : null;
     if (limit === "tile-budget") tileLimitReached = true;
     const maxDemand = status === "unknown" ? null : maximum;
     tiles.push({
@@ -164,5 +209,5 @@ export function planDemandTiles(
     });
   }
 
-  return { tiles, sampleCount: cache.size, tileLimitReached };
+  return { tiles, sampleCount: cache.size, tileLimitReached, timeLimitReached };
 }

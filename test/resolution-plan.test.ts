@@ -127,3 +127,40 @@ test("le planificateur refuse dimensions et options incohérentes", () => {
   assert.throws(() => planDemandTiles(4, 4, demand, { hysteresis: Infinity }), RangeError);
   assert.throws(() => planDemandTiles(4, 4, demand, { relativeVariation: NaN }), RangeError);
 });
+
+test("le budget de temps interrompt les sondes et garde la grille complète", (t) => {
+  let elapsed = 0;
+  t.mock.method(performance, "now", () => elapsed);
+  const plan = planDemandTiles(30, 18, () => {
+    elapsed += 2;
+    return 1.5;
+  }, { minTileSize: 2, maxTileSize: 10, maxTiles: 6, timeBudgetMs: 9 });
+  assertCoverage(plan, 30, 18);
+  assert.equal(plan.tiles.length, 6);
+  assert.equal(plan.sampleCount, 5);
+  assert.equal(plan.timeLimitReached, true);
+  assert.equal(plan.tileLimitReached, false);
+  assert.equal(plan.tiles[0].status, "partial");
+  assert.equal(plan.tiles[0].maxDemand, 1.5);
+  assert.ok(plan.tiles.slice(1).every((tile) => tile.status === "unknown" && tile.scale === null));
+  assert.ok(plan.tiles.every((tile) => tile.limit === "time-budget"));
+});
+
+test("une échéance épuisée pendant l’affinage conserve les enfants déjà prévus", (t) => {
+  let elapsed = 0;
+  t.mock.method(performance, "now", () => elapsed);
+  const plan = planDemandTiles(32, 32, (x) => {
+    elapsed += 1;
+    return x < 16 ? 1 : 4;
+  }, { minTileSize: 4, timeBudgetMs: 12 });
+  assertCoverage(plan, 32, 32);
+  assert.equal(plan.tiles.length, 4);
+  assert.equal(plan.timeLimitReached, true);
+  assert.ok(plan.tiles.some((tile) => tile.limit === "time-budget"));
+});
+
+test("une durée négative ou non finie est invalide", () => {
+  for (const timeBudgetMs of [-1, NaN, Infinity]) {
+    assert.throws(() => planDemandTiles(8, 8, () => 1, { timeBudgetMs }), RangeError);
+  }
+});
