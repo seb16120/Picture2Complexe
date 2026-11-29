@@ -1,6 +1,19 @@
 # Picture2Complexe
 Complex image transformation studio with adaptive rendering, localized AI upscaling and GPU acceleration.
 
+## V0.1.5 · Composition de fonctions
+
+Active **Composer des fonctions**, puis sélectionne les fonctions dans l’ordre
+où tu veux les appliquer. Une seconde sélection retire la fonction et la
+chaîne est renumérotée. La formule est mise à jour avant **Transformer**.
+Par exemple, exponentielle, tangente, Möbius puis sinus donnent
+`sin(mobius(tan(exp(z)), 1, 0, 0, 1))`.
+
+Le préréglage de Möbius représente l’identité avec ses coefficients par défaut.
+La chaîne vide représente aussi l’identité. Le moteur applique toute la
+chaîne aux coordonnées et rasterise une seule fois. Désactive la composition
+pour revenir à ton expression libre.
+
 ## V0.1.4 · Comparateur avant/après
 
 Après une transformation, **Comparer avant/après** superpose le résultat à

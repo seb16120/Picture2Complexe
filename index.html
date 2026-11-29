@@ -24,15 +24,25 @@
       </div>
 
       <form id="transform-form">
-        <label for="expression">Fonction complexe <var>f(z)</var></label>
+        <div class="expression-heading">
+          <label for="expression" id="manual-expression-label">Fonction complexe <var>f(z)</var></label>
+          <span id="composed-expression-label" hidden>Fonction composée <var>f(z)</var></span>
+          <label class="composition-toggle"><input id="composition-enabled" type="checkbox"> Composer des fonctions</label>
+        </div>
         <div class="form-row">
           <input id="expression" type="text" value="z" required maxlength="2048"
             autocomplete="off" autocapitalize="off" spellcheck="false">
+          <output id="composed-formula" class="composed-formula" aria-labelledby="composed-expression-label" hidden>z</output>
           <button id="render" class="primary" type="submit" disabled>Transformer</button>
         </div>
-        <div class="presets" aria-label="Fonctions prédéfinies">
+        <div class="presets" id="manual-presets" aria-label="Fonctions prédéfinies">
           <button type="button" data-expression="z">Identité</button>
           <button type="button" data-expression="i*z">Rotation +90°</button>
+        </div>
+        <div class="composition-builder" id="composition-builder" hidden>
+          <div class="composition-palette" id="composition-palette" role="group" aria-label="Fonctions à composer"></div>
+          <p class="composition-empty" id="composition-empty">Choisis les fonctions dans l’ordre où tu veux les appliquer.</p>
+          <ol class="composition-chain" id="composition-chain" aria-label="Ordre d’application"></ol>
         </div>
       </form>
       <p id="status" class="status" role="status"></p>

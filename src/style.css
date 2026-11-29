@@ -102,11 +102,78 @@ header p {
 
 .file-picker:hover, button:hover { background: #e3f1e7; }
 
-form > label {
-  display: block;
+.expression-heading {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 8px;
   margin-bottom: 7px;
   font-size: .9rem;
   font-weight: 650;
+}
+
+.composition-toggle {
+  display: inline-flex;
+  align-items: center;
+  gap: 7px;
+  min-height: 30px;
+  color: #315a4d;
+}
+
+.composition-toggle input { accent-color: #166552; }
+
+.composed-formula {
+  flex: 1 1 12rem;
+  min-width: 0;
+  min-height: 42px;
+  padding: 9px 12px;
+  border: 1px solid #bacfc3;
+  border-radius: 8px;
+  background: #f5f8f5;
+  font-family: Consolas, monospace;
+  overflow-wrap: anywhere;
+}
+
+.composition-builder {
+  display: grid;
+  gap: 10px;
+  margin-top: 10px;
+}
+
+.composition-palette {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+}
+
+.composition-palette button {
+  min-height: 34px;
+  padding: 4px 8px;
+  font-size: .86rem;
+}
+
+.composition-palette button[aria-pressed="true"] {
+  border-color: #166552;
+  background: #d8eee3;
+}
+
+.composition-chain {
+  display: flex;
+  flex-wrap: wrap;
+  column-gap: 28px;
+  row-gap: 6px;
+  padding-left: 20px;
+  margin: 0;
+  font-size: .88rem;
+}
+
+.composition-chain:empty { display: none; }
+
+.composition-empty {
+  margin: 0;
+  font-size: .85rem;
+  color: #475e56;
 }
 
 form var {

@@ -1,5 +1,6 @@
 import { compileExpression, ExpressionSyntaxError } from "./expression/index.ts";
 import { renderDirect } from "./render/direct.ts";
+import { createCompositionControls } from "./expression/composition-ui.js";
 import { createNavigation } from "./view/navigation.js";
 import { createPngExport } from "./export/png.js";
 import { createComparison } from "./view/comparison.js";
@@ -9,6 +10,7 @@ const filename = document.querySelector("#filename");
 const form = document.querySelector("#transform-form");
 const expression = document.querySelector("#expression");
 const renderButton = document.querySelector("#render");
+const composition = createCompositionControls(form, expression);
 const status = document.querySelector("#status");
 const dimensions = document.querySelector("#dimensions");
 const source = document.querySelector("#source");
@@ -44,7 +46,7 @@ function render() {
   pngExport.clear();
   expression.removeAttribute("aria-invalid");
   try {
-    const transform = compileExpression(expression.value);
+    const transform = composition.active ? composition.compiled : compileExpression(expression.value);
     const image = renderDirect(sourcePixels, transform);
     result.width = image.width;
     result.height = image.height;
