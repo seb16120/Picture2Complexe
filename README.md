@@ -1,6 +1,27 @@
 # Picture2Complexe
 Complex image transformation studio with adaptive rendering, localized AI upscaling and GPU acceleration.
 
+## V0.2.3 · Planification multirésolution
+
+`planImageResolution` estime la demande locale en pixels à partir de la
+fonction et partage l’image source en tuiles. Les niveaux proposés sont
+×1, ×2 et ×4. Le plan sonde jusqu’à neuf points par tuile et affine
+lorsque les mesures varient ou combinent des points valides et indéfinis.
+Les dimensions visées sont de 16 à 128 pixels, avec un budget par défaut
+de 256 tuiles. Les tuiles que le budget empêche d’affiner sont signalées,
+ainsi que les demandes inconnues et celles au-delà de ×4.
+
+```typescript
+import { compileExpression } from "./src/expression/index.ts";
+import { planImageResolution } from "./src/render/plan-image.ts";
+
+const { tiles } = planImageResolution(compileExpression("z^2"), 1600, 1200);
+```
+
+Le plan est disponible pour les étapes suivantes du moteur. L’aperçu et
+l’export utilisent les filtres de la V0.2.2. Les tests de rendu incluent des
+motifs périodiques et des bordures à alpha partiel.
+
 ## V0.2.2 · Préfiltrage à la réduction
 
 Le préréglage **Réduction ×0,5** garde les dimensions du fichier et réduit
