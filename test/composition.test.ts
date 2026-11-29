@@ -1,6 +1,7 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
-import { compileComposition, compositionPresets } from "../src/expression/composition.ts";
+import { compileComposition, compileCompositionSteps, compositionPresets, defaultMobiusCoefficients }
+  from "../src/expression/composition.ts";
 import { compileExpression } from "../src/expression/index.ts";
 import { complex } from "../src/math/complex.ts";
 import { renderDirect } from "../src/render/direct.ts";
@@ -65,4 +66,75 @@ test("le rendu reçoit la composition des coordonnées et ne perd pas de pixels 
   const twoRenders = renderDirect(intermediate, compileComposition(["log"]));
   assert.deepEqual(composed.data, source.data);
   assert.notDeepEqual(twoRenders.data, source.data);
+});
+
+test("la nouvelle API permet de répéter explicitement le même préréglage", () => {
+  const composition = compileCompositionSteps([{ presetId: "square" }, { presetId: "square" }]);
+  assert.equal(composition.formula, "(z^2)^2");
+  assert.deepEqual(composition.evaluate(complex(2)), complex(16));
+  assert.throws(() => compileComposition(["square", "square"]), /déjà présente/);
+});
+
+test("les occurrences de Möbius gardent des coefficients complexes indépendants", () => {
+  const plusI = { ...defaultMobiusCoefficients, b: "i" };
+  const double = { ...defaultMobiusCoefficients, a: "sqrt(4)" };
+
+  const composition = compileCompositionSteps([
+    { presetId: "mobius", coefficients: plusI },
+    { presetId: "mobius", coefficients: double },
+  ]);
+  assert.equal(composition.formula, "mobius(mobius(z, 1, i, 0, 1), sqrt(4), 0, 0, 1)");
+  assert.deepEqual(composition.evaluate(complex(3)), complex(6, 2));
+  assert.deepEqual(compileExpression(composition.formula).evaluate(complex(3)), complex(6, 2));
+
+  const reversed = compileCompositionSteps([
+    { presetId: "mobius", coefficients: double },
+    { presetId: "mobius", coefficients: plusI },
+  ]);
+  assert.deepEqual(reversed.evaluate(complex(3)), complex(6, 1));
+});
+
+test("une matrice de Möbius sans paramètres explicites reste l’identité", () => {
+  const step = compileCompositionSteps([{ presetId: "mobius" }]);
+  assert.equal(step.formula, "mobius(z, 1, 0, 0, 1)");
+  assert.deepEqual(step.evaluate(complex(-2, 3)), complex(-2, 3));
+});
+
+test("un pôle dans un Möbius paramétré rend le reste de la composition indéfini", () => {
+  const reciprocal = { a: "0", b: "1", c: "1", d: "0" };
+  const composition = compileCompositionSteps([{ presetId: "mobius", coefficients: reciprocal }, { presetId: "exp" }]);
+  assert.equal(composition.evaluate(complex(0)), null);
+  assert.deepEqual(composition.evaluate(complex(2)), complex(Math.exp(0.5)));
+});
+
+test("les coefficients invalides sont attribués à la bonne occurrence", () => {
+  for (const [expression, reason] of [
+    [" ", /position/], ["sin(z)", /constante sans z/], ["a", /Nom inconnu/],
+    ["1/0", /valeur indéfinie/], ["exp(1000)", /non finie/],
+  ] as const) {
+    assert.throws(
+      () => compileCompositionSteps([{ presetId: "sin" }, {
+        presetId: "mobius",
+        coefficients: { ...defaultMobiusCoefficients, d: expression },
+      }]),
+      (error) => error instanceof RangeError && /Étape 2, coefficient d/.test(error.message) && reason.test(error.message),
+    );
+  }
+  assert.throws(() => compileCompositionSteps([{ presetId: "square", coefficients: defaultMobiusCoefficients }]), /Möbius/);
+  assert.throws(() => compileCompositionSteps([{ presetId: "unknown" }]), /inconnue/);
+});
+
+test("la compilation vérifie le déterminant avec la normalisation de Möbius", () => {
+  assert.throws(() => compileCompositionSteps([{ presetId: "mobius", coefficients: {
+    a: "1", b: "i", c: "2", d: "2*i",
+  } }]), /déterminant ad − bc/);
+  assert.throws(() => compileCompositionSteps([{ presetId: "mobius", coefficients: {
+    a: "1e308", b: "1e308", c: "1e308", d: "1e308",
+  } }]), /déterminant ad − bc/);
+
+  const composition = compileCompositionSteps([{ presetId: "mobius", coefficients: {
+    a: "1e308", b: "1e308", c: "1e308", d: "9e307",
+  } }]);
+  assert.deepEqual(composition.evaluate(complex(1)), compileExpression(composition.formula).evaluate(complex(1)));
+  assert.notEqual(composition.evaluate(complex(1)), null);
 });

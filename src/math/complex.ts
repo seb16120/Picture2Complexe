@@ -196,16 +196,35 @@ function linear(a: Complex, z: Complex, b: Complex): ComplexValue {
   return product === null ? null : add(product, b);
 }
 
-export function mobius(z: Complex, a: Complex, b: Complex, c: Complex, d: Complex): ComplexValue {
-  const numeratorScale = componentScale(a, b);
-  const denominatorScale = componentScale(c, d);
-  if (numeratorScale === 0 || denominatorScale === 0) return null;
+function hasMobiusDeterminant(
+  a: Complex, b: Complex, c: Complex, d: Complex, numeratorScale: number, denominatorScale: number,
+): boolean {
+  if (numeratorScale === 0 || denominatorScale === 0) return false;
 
   // Normalize each row before checking the determinant. The original rows
   // still determine the transform, including their relative scale.
   const ad = multiply(scaleDown(a, numeratorScale), scaleDown(d, denominatorScale));
   const bc = multiply(scaleDown(b, numeratorScale), scaleDown(c, denominatorScale));
-  if (ad === null || bc === null || (ad.re === bc.re && ad.im === bc.im)) return null;
+  return ad !== null && bc !== null && (ad.re !== bc.re || ad.im !== bc.im);
+}
+
+export function compileMobius(a: Complex, b: Complex, c: Complex, d: Complex): ((z: Complex) => ComplexValue) | null {
+  const numeratorScale = componentScale(a, b);
+  const denominatorScale = componentScale(c, d);
+  if (!hasMobiusDeterminant(a, b, c, d, numeratorScale, denominatorScale)) return null;
+  return (z) => evaluateMobius(z, a, b, c, d, numeratorScale, denominatorScale);
+}
+
+export function mobius(z: Complex, a: Complex, b: Complex, c: Complex, d: Complex): ComplexValue {
+  const numeratorScale = componentScale(a, b);
+  const denominatorScale = componentScale(c, d);
+  if (!hasMobiusDeterminant(a, b, c, d, numeratorScale, denominatorScale)) return null;
+  return evaluateMobius(z, a, b, c, d, numeratorScale, denominatorScale);
+}
+
+function evaluateMobius(
+  z: Complex, a: Complex, b: Complex, c: Complex, d: Complex, numeratorScale: number, denominatorScale: number,
+): ComplexValue {
 
   const numerator = linear(a, z, b);
   const denominator = linear(c, z, d);

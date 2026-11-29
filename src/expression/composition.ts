@@ -1,12 +1,30 @@
-import { isFiniteComplex } from "../math/complex.ts";
-import { compileExpression } from "./index.ts";
+import { compileMobius, complex, isFiniteComplex } from "../math/complex.ts";
+import type { Complex, ComplexValue } from "../math/complex.ts";
+import { compileExpression, ExpressionSyntaxError } from "./index.ts";
 import type { CompiledExpression } from "./index.ts";
+import { tokenize } from "./lexer.ts";
+
+export type MobiusCoefficients = Readonly<{ a: string; b: string; c: string; d: string }>;
+
+export type CompositionStep = Readonly<{
+  presetId: string;
+  coefficients?: MobiusCoefficients;
+}>;
+
+export const defaultMobiusCoefficients: MobiusCoefficients = Object.freeze({
+  a: "1",
+  b: "0",
+  c: "0",
+  d: "1",
+});
 
 type Preset = Readonly<{
   id: string;
   label: string;
-  format(expression: string): string;
+  format(expression: string, coefficients?: MobiusCoefficients): string;
 }>;
+
+type CompiledComposition = CompiledExpression & Readonly<{ formula: string }>;
 
 function group(expression: string): string {
   return expression === "z" ? expression : `(${expression})`;
@@ -23,8 +41,13 @@ const presets: readonly Preset[] = [
   { id: "tan", label: "Tangente", format: (expression) => `tan(${expression})` },
   { id: "sqrt", label: "Racine carrée", format: (expression) => `sqrt(${expression})` },
   { id: "conj", label: "Conjugué", format: (expression) => `conj(${expression})` },
-  // The identity is the default Möbius transform until coefficients are editable.
-  { id: "mobius", label: "Möbius", format: (expression) => `mobius(${expression}, 1, 0, 0, 1)` },
+  {
+    id: "mobius",
+    label: "Möbius",
+    format(expression, { a, b, c, d } = defaultMobiusCoefficients) {
+      return `mobius(${expression}, ${a.trim()}, ${b.trim()}, ${c.trim()}, ${d.trim()})`;
+    },
+  },
 ];
 
 export const compositionPresets = Object.freeze(
@@ -32,20 +55,58 @@ export const compositionPresets = Object.freeze(
 );
 
 const presetsById = new Map(presets.map((preset) => [preset.id, preset]));
+const origin = complex(0);
 
-export function compileComposition(ids: readonly string[]): CompiledExpression & Readonly<{ formula: string }> {
+function evaluateCoefficient(source: string, name: keyof MobiusCoefficients, position: number): Complex {
+  const label = `Étape ${position}, coefficient ${name}`;
+  if (typeof source !== "string") throw new RangeError(`${label} manquant.`);
+
+  let value: ComplexValue;
+  try {
+    if (tokenize(source).some((token) => token.kind === "name" && token.value === "z")) {
+      throw new RangeError(`${label} : saisis une expression constante sans z.`);
+    }
+    value = compileExpression(source).evaluate(origin);
+  } catch (error) {
+    if (!(error instanceof ExpressionSyntaxError)) throw error;
+    throw new RangeError(`${label} : ${error.message}.`, { cause: error });
+  }
+
+  if (value === null) throw new RangeError(`${label} : valeur indéfinie ou non finie.`);
+  return value;
+}
+
+function compileMobiusStep({ a, b, c, d }: MobiusCoefficients, position: number): CompiledExpression {
+  const evaluate = compileMobius(
+    evaluateCoefficient(a, "a", position),
+    evaluateCoefficient(b, "b", position),
+    evaluateCoefficient(c, "c", position),
+    evaluateCoefficient(d, "d", position),
+  );
+  if (evaluate === null) throw new RangeError(`Étape ${position}, Möbius : le déterminant ad − bc doit être non nul.`);
+  return { evaluate };
+}
+
+function compileChain(steps: readonly CompositionStep[], allowRepetition: boolean): CompiledComposition {
   const seen = new Set<string>();
   const stages: CompiledExpression[] = [];
   let formula = "z";
 
-  for (const id of ids) {
-    const preset = presetsById.get(id);
-    if (!preset) throw new RangeError(`Fonction inconnue : ${id}.`);
-    if (seen.has(id)) throw new RangeError(`Fonction déjà présente : ${preset.label}.`);
+  for (const [index, { presetId, coefficients }] of steps.entries()) {
+    const preset = presetsById.get(presetId);
+    if (!preset) throw new RangeError(`Fonction inconnue : ${presetId}.`);
+    if (!allowRepetition && seen.has(presetId)) throw new RangeError(`Fonction déjà présente : ${preset.label}.`);
 
-    seen.add(id);
-    stages.push(compileExpression(preset.format("z")));
-    formula = preset.format(formula);
+    seen.add(presetId);
+    if (presetId === "mobius") {
+      stages.push(compileMobiusStep(coefficients ?? defaultMobiusCoefficients, index + 1));
+    } else {
+      if (coefficients !== undefined) {
+        throw new RangeError(`Étape ${index + 1} : seuls les préréglages Möbius acceptent des coefficients.`);
+      }
+      stages.push(compileExpression(preset.format("z")));
+    }
+    formula = preset.format(formula, coefficients);
   }
 
   return {
@@ -62,4 +123,12 @@ export function compileComposition(ids: readonly string[]): CompiledExpression &
       return value;
     },
   };
+}
+
+export function compileComposition(ids: readonly string[]): CompiledComposition {
+  return compileChain(ids.map((presetId) => ({ presetId })), false);
+}
+
+export function compileCompositionSteps(steps: readonly CompositionStep[]): CompiledComposition {
+  return compileChain(steps, true);
 }
