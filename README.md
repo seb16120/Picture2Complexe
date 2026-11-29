@@ -1,6 +1,28 @@
 # Picture2Complexe
 Complex image transformation studio with adaptive rendering, localized AI upscaling and GPU acceleration.
 
+## V0.2.0 · Demande de résolution locale
+
+`measureDemandAt` dans `src/math/resolution.ts` estime le jacobien réel de
+la fonction dans les axes complexes, puis applique le rapport des échelles
+destination/source. `min` et `max` sont les facteurs le long des deux
+directions principales, en pixels destination par pixel source. `area` est le
+facteur d’aire absolu et `orientation` le signe du déterminant.
+
+```typescript
+import { compileExpression } from "./src/expression/index.ts";
+import { measureDemandAt } from "./src/math/resolution.ts";
+
+const demande = measureDemandAt(compileExpression("z^2"), { re: 0.4, im: 0.3 }, 320, 400);
+// min ≈ max ≈ 1.25, area ≈ 1.5625, orientation = 1
+```
+
+L’estimation travaille par différences finies. Elle renvoie `null` si les
+échelles sont invalides ou si la dérivée ne peut pas être estimée de façon
+cohérente. Les tests couvrent des coupures et des pôles connus. Les mesures
+sont disponibles dans le moteur. L’aperçu et le PNG utilisent toujours le
+transport direct de la V0.1.
+
 ## V0.1.9 · Stabilisation du transport
 
 Les tests de rendu couvrent les deux côtés des coupures de `log` et `sqrt`,
