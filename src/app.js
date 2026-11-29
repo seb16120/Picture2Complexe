@@ -16,6 +16,8 @@ const presets = [...form.querySelectorAll("[data-inverse-preset]")];
 const sampling = form.querySelector("#sampling-method");
 const samplingControl = form.querySelector("#sampling-control");
 const samplingHelp = form.querySelector("#sampling-help");
+const prefilter = form.querySelector("#prefilter");
+const prefilterControl = form.querySelector("#prefilter-control");
 const status = document.querySelector("#status");
 const dimensions = document.querySelector("#dimensions");
 const source = document.querySelector("#source");
@@ -48,16 +50,18 @@ function showStatus(message, error = false) {
 }
 
 function activeInverse() {
-  if (composition.active || selectedPreset?.dataset.expression !== expression.value) return undefined;
+  if (composition.active || !selectedPreset || selectedPreset.dataset.expression !== expression.value) return undefined;
   return getInversePreset(selectedPreset.dataset.inversePreset);
 }
 
 function updateSamplingControls() {
-  const available = Boolean(activeInverse());
+  const inverse = activeInverse();
+  const available = Boolean(inverse);
   samplingControl.hidden = composition.active;
   sampling.disabled = !available;
   sampling.value = available ? preferredSampling : "direct";
   samplingHelp.hidden = available;
+  prefilterControl.hidden = inverse?.footprint !== 2 || preferredSampling === "direct";
   for (const preset of presets) {
     preset.setAttribute("aria-pressed", String(available && preset === selectedPreset));
   }
@@ -71,7 +75,7 @@ function render() {
   try {
     const inverse = preferredSampling !== "direct" ? activeInverse() : undefined;
     const image = inverse
-      ? renderInverse(sourcePixels, inverse, preferredSampling)
+      ? renderInverse(sourcePixels, inverse, preferredSampling, prefilter.checked ? inverse.footprint : 1)
       : renderDirect(sourcePixels, composition.active ? composition.compiled : compileExpression(expression.value));
     result.width = image.width;
     result.height = image.height;
@@ -158,8 +162,11 @@ document.querySelector("#composition-enabled").addEventListener("change", update
 sampling.addEventListener("change", () => {
   if (sampling.disabled) return;
   preferredSampling = sampling.value;
+  updateSamplingControls();
   render();
 });
+
+prefilter.addEventListener("change", render);
 
 for (const preset of presets) {
   preset.addEventListener("click", () => {

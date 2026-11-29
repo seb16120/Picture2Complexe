@@ -1,6 +1,22 @@
 # Picture2Complexe
 Complex image transformation studio with adaptive rendering, localized AI upscaling and GPU acceleration.
 
+## V0.2.2 · Préfiltrage à la réduction
+
+Le préréglage **Réduction ×0,5** garde les dimensions du fichier et réduit
+l’image autour de son centre. Avec un filtre inverse, **Préfiltrer la
+réduction** est activé au départ. Chaque pixel de sortie couvre alors
+deux pixels source par axe. Le mode **Plus proche (inverse)** utilise dans
+ce cas une moyenne surfacique. Les autres modes élargissent leur noyau en
+fonction de cette empreinte. Les contributions hors image restent
+transparentes et la moyenne est calculée en lumière linéaire avec alpha
+prémultiplié.
+
+Décoche **Préfiltrer la réduction** pour voir le rendu du même filtre
+sans correction de la minification. Les rotations et l’identité gardent
+leur empreinte d’un pixel, et les expressions libres utilisent toujours
+le transport direct.
+
 ## V0.2.1 · Filtres d’interpolation
 
 Choisis **Identité**, **Rotation +90°** ou **Rotation +30°**, puis un filtre.

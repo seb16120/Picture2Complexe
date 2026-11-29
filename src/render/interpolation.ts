@@ -30,6 +30,12 @@ function lanczos3(distance: number): number {
   return (Math.sin(angle) / angle) * (Math.sin(angle / 3) / (angle / 3));
 }
 
+const areaKernel = {
+  radius: 1.5,
+  // Intersection d'un pixel source de largeur 1 et d'une boîte de largeur 2.
+  weight: (distance: number) => Math.max(0, Math.min(1, 1.5 - distance)),
+};
+
 const kernels = {
   bilinear: { radius: 1, weight: triangle },
   bicubic: { radius: 2, weight: catmullRom },
@@ -43,21 +49,28 @@ function transparent(target: Uint8ClampedArray, offset: number): void {
   target[offset + 3] = 0;
 }
 
-export function createPixelSampler(source: PixelImage, method: InterpolationMethod):
+export function createPixelSampler(source: PixelImage, method: InterpolationMethod, footprint: 1 | 2 = 1):
   (x: number, y: number, target: Uint8ClampedArray, offset: number) => boolean {
   const { width, height, data } = source;
-  const kernel = method === "nearest" ? null : kernels[method];
-  const span = kernel ? 2 * kernel.radius : 0;
+  const widened = footprint === 2;
+  const kernel = method === "nearest" ? (widened ? areaKernel : null) : kernels[method];
+  // En réduction ×2, intégrer une boîte ou élargir le noyau pour lisser les hautes fréquences.
+  const kernelScale = method === "nearest" ? 1 : footprint;
+  const radius = kernel ? Math.ceil(kernel.radius * kernelScale) : 0;
+  const span = 2 * radius;
   const horizontal = new Float64Array(span);
   const vertical = new Float64Array(span);
 
   return (x, y, target, offset) => {
-    if (!(x >= -0.5 && x < width - 0.5 && y >= -0.5 && y < height - 0.5)) {
+    const inside = widened
+      ? x > -1.5 && x < width + 0.5 && y > -1.5 && y < height + 0.5
+      : x >= -0.5 && x < width - 0.5 && y >= -0.5 && y < height - 0.5;
+    if (!inside) {
       transparent(target, offset);
       return false;
     }
 
-    if (kernel === null || (Number.isInteger(x) && Number.isInteger(y))) {
+    if (kernel === null || (!widened && Number.isInteger(x) && Number.isInteger(y))) {
       const index = (Math.round(y) * width + Math.round(x)) * 4;
       if (data[index + 3] === 0) {
         transparent(target, offset);
@@ -70,13 +83,13 @@ export function createPixelSampler(source: PixelImage, method: InterpolationMeth
       return true;
     }
 
-    const startX = Math.floor(x) + 1 - kernel.radius;
-    const startY = Math.floor(y) + 1 - kernel.radius;
+    const startX = Math.floor(x) + 1 - radius;
+    const startY = Math.floor(y) + 1 - radius;
     let sumX = 0;
     let sumY = 0;
     for (let tap = 0; tap < span; tap++) {
-      horizontal[tap] = kernel.weight(Math.abs(x - (startX + tap)));
-      vertical[tap] = kernel.weight(Math.abs(y - (startY + tap)));
+      horizontal[tap] = kernel.weight(Math.abs(x - (startX + tap)) / kernelScale);
+      vertical[tap] = kernel.weight(Math.abs(y - (startY + tap)) / kernelScale);
       sumX += horizontal[tap];
       sumY += vertical[tap];
     }

@@ -112,3 +112,76 @@ test("les dimensions incompatibles avec les pixels sont rejetées", () => {
   assert.throws(() => renderInverse({ ...numberedImage(1, 1), width: 2 }, identity, "nearest"), RangeError);
   assert.throws(() => renderInverse(numberedImage(0, 1), identity, "nearest"), RangeError);
 });
+
+function pixel(image: PixelImage, x: number, y: number): number[] {
+  const start = (y * image.width + x) * 4;
+  return [...image.data.subarray(start, start + 4)];
+}
+
+function checkerboard(size: number): PixelImage {
+  const data = new Uint8ClampedArray(size * size * 4);
+  for (let y = 0; y < size; y += 1) {
+    for (let x = 0; x < size; x += 1) {
+      const value = (x + y) % 2 === 0 ? 0 : 255;
+      data.set([value, value, value, 255], (y * size + x) * 4);
+    }
+  }
+  return { width: size, height: size, data };
+}
+
+test("le préréglage de réduction indique l’empreinte inverse double", () => {
+  const shrink = getInversePreset("shrink50");
+  assert.equal(shrink?.footprint, 2);
+  assert.deepEqual(shrink?.evaluate({ re: 0.25, im: -0.4 }), { re: 0.5, im: -0.8 });
+  for (const id of ["identity", "rotate90", "rotate30"]) {
+    assert.equal(getInversePreset(id)?.footprint, 1);
+  }
+});
+
+test("le préfiltre 2×2 atténue l’aliasing d’un damier pair et conserve le cadre", () => {
+  const source = checkerboard(4);
+  const shrink = getInversePreset("shrink50")!;
+  const withFilter = renderInverse(source, shrink, "nearest", shrink.footprint);
+  const withoutFilter = renderInverse(source, shrink, "nearest");
+
+  assert.equal(withFilter.width, 4);
+  assert.equal(withFilter.height, 4);
+  assert.equal(withFilter.outside, 12);
+  assert.equal(withFilter.invalid + withFilter.collisions, 0);
+  assert.deepEqual(pixel(withFilter, 0, 0), [0, 0, 0, 0]);
+  for (const y of [1, 2]) {
+    for (const x of [1, 2]) {
+      assert.deepEqual(pixel(withFilter, x, y), [188, 188, 188, 255]);
+      assert.deepEqual(pixel(withoutFilter, x, y), [0, 0, 0, 255]);
+    }
+  }
+  assert.deepEqual(withoutFilter, renderInverse(source, shrink, "nearest", 1));
+});
+
+test("un damier impair conserve son centre et des bords partiellement couverts", () => {
+  const shrink = getInversePreset("shrink50")!;
+  const source = checkerboard(5);
+  const filtered = renderInverse(source, shrink, "nearest", shrink.footprint);
+  const baseline = renderInverse(source, shrink, "nearest");
+
+  assert.deepEqual(pixel(filtered, 2, 2), [188, 188, 188, 255]);
+  assert.deepEqual(pixel(baseline, 2, 2), [0, 0, 0, 255]);
+  assert.equal(pixel(filtered, 1, 2)[3], 191);
+  assert.equal(pixel(filtered, 1, 1)[3], 143);
+  assert.deepEqual(pixel(filtered, 0, 2), [0, 0, 0, 0]);
+  assert.equal(filtered.outside, 16);
+});
+
+test("une empreinte qui recouvre le bord reste visible, même si son centre est hors image", () => {
+  const shrink = getInversePreset("shrink50")!;
+  const source = numberedImage(6, 6);
+  const filtered = renderInverse(source, shrink, "nearest", shrink.footprint);
+  const baseline = renderInverse(source, shrink, "nearest");
+
+  assert.deepEqual(pixel(baseline, 4, 4), [0, 0, 0, 0]);
+  assert.deepEqual(pixel(filtered, 4, 4), [36, 100, 200, 64]);
+  assert.equal(pixel(filtered, 4, 3)[3], 128);
+  assert.deepEqual(pixel(filtered, 5, 4), [0, 0, 0, 0]);
+  assert.equal(filtered.outside, 20);
+  assert.equal(baseline.outside, 27);
+});

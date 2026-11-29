@@ -39,6 +39,7 @@
           <button type="button" data-expression="z" data-inverse-preset="identity" aria-pressed="false">Identité</button>
           <button type="button" data-expression="i*z" data-inverse-preset="rotate90" aria-pressed="false">Rotation +90°</button>
           <button type="button" data-expression="exp(i*pi/6)*z" data-inverse-preset="rotate30" aria-pressed="false">Rotation +30°</button>
+          <button type="button" data-expression="z/2" data-inverse-preset="shrink50" aria-pressed="false">Réduction ×0,5</button>
         </div>
         <div class="sampling-control" id="sampling-control">
           <label for="sampling-method">Mode de rendu</label>
@@ -50,6 +51,7 @@
             <option value="lanczos">Lanczos</option>
           </select>
           <span id="sampling-help">Choisis un préréglage pour activer les filtres.</span>
+          <label class="prefilter-toggle" id="prefilter-control" hidden><input id="prefilter" type="checkbox" checked> Préfiltrer la réduction</label>
         </div>
         <div class="composition-builder" id="composition-builder" hidden>
           <div class="composition-palette" id="composition-palette" role="group" aria-label="Fonctions à composer"></div>

@@ -307,6 +307,9 @@ form var {
 .sampling-control select:focus-visible { outline: 2px solid #117c66; outline-offset: 3px; }
 #sampling-help { color: #475e56; }
 
+.prefilter-toggle { display: inline-flex; gap: 6px; align-items: center; }
+.prefilter-toggle input { margin: 0; accent-color: #166552; }
+
 .previews {
   display: grid;
   grid-template-columns: repeat(2, minmax(0, 1fr));

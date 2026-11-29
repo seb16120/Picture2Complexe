@@ -5,14 +5,17 @@ import type { DirectRender, PixelImage } from "./direct.ts";
 import { createPixelSampler } from "./interpolation.ts";
 import type { InterpolationMethod } from "./interpolation.ts";
 
+type InversePreset = CompiledExpression & Readonly<{ footprint: 1 | 2 }>;
+
 const clockwise30 = complex(Math.cos(Math.PI / 6), -Math.sin(Math.PI / 6));
-const inversePresets = new Map<string, CompiledExpression>([
-  ["identity", compileExpression("z")],
-  ["rotate90", compileExpression("-i*z")],
-  ["rotate30", { evaluate: (z) => multiply(clockwise30, z) }],
+const inversePresets = new Map<string, InversePreset>([
+  ["identity", { ...compileExpression("z"), footprint: 1 }],
+  ["rotate90", { ...compileExpression("-i*z"), footprint: 1 }],
+  ["rotate30", { evaluate: (z) => multiply(clockwise30, z), footprint: 1 }],
+  ["shrink50", { ...compileExpression("2*z"), footprint: 2 }],
 ]);
 
-export function getInversePreset(id: string): CompiledExpression | undefined {
+export function getInversePreset(id: string): InversePreset | undefined {
   return inversePresets.get(id);
 }
 
@@ -22,7 +25,7 @@ function snapPixelCoordinate(coordinate: number, tolerance: number): number {
 }
 
 export function renderInverse(
-  source: PixelImage, inverse: CompiledExpression, method: InterpolationMethod,
+  source: PixelImage, inverse: CompiledExpression, method: InterpolationMethod, footprint: 1 | 2 = 1,
 ): DirectRender {
   const { width, height } = source;
   if (!Number.isSafeInteger(width) || !Number.isSafeInteger(height)
@@ -30,7 +33,7 @@ export function renderInverse(
     throw new RangeError("Dimensions ou données RGBA invalides.");
   }
 
-  const sample = createPixelSampler(source, method);
+  const sample = createPixelSampler(source, method, footprint);
   const data = new Uint8ClampedArray(source.data.length);
   const centerX = (width - 1) / 2;
   const centerY = (height - 1) / 2;
