@@ -1,4 +1,4 @@
-import { compileComposition, compositionPresets } from "./composition.ts";
+import { compileCompositionSteps, compositionPresets, defaultMobiusCoefficients } from "./composition.ts";
 import { moveStep } from "./composition-order.js";
 
 export function createCompositionControls(form, expression) {
@@ -8,62 +8,141 @@ export function createCompositionControls(form, expression) {
   const palette = form.querySelector("#composition-palette");
   const chain = form.querySelector("#composition-chain");
   const empty = form.querySelector("#composition-empty");
+  const errorOutput = form.querySelector("#composition-error");
   const manualPresets = form.querySelector("#manual-presets");
   const manualLabel = form.querySelector("#manual-expression-label");
   const composedLabel = form.querySelector("#composed-expression-label");
   const labels = new Map(compositionPresets.map(({ id, label }) => [id, label]));
   const buttons = new Map();
   let selected = [];
+  let nextKey = 1;
+  let compiled;
+  let compileError;
   let dragged = null;
   let dropTarget = null;
-  let compiled = compileComposition(selected);
+
+  function updateFormula() {
+    compileError = null;
+    try {
+      compiled = compileCompositionSteps(selected);
+      formula.textContent = compiled.formula;
+    } catch (error) {
+      if (!(error instanceof RangeError)) throw error;
+      compileError = error;
+      formula.textContent = "—";
+    }
+    errorOutput.hidden = compileError === null;
+    errorOutput.textContent = compileError?.message ?? "";
+  }
+
+  function setSelected(next, redraw = true) {
+    selected = next;
+    if (redraw) updateChain();
+    else updateFormula();
+  }
+
+  function newStep(presetId, coefficients = defaultMobiusCoefficients) {
+    const step = { key: String(nextKey++), presetId };
+    if (presetId === "mobius") step.coefficients = { ...coefficients };
+    return step;
+  }
+
+  function actionButton(title, label, action, run) {
+    const button = document.createElement("button");
+    button.type = "button";
+    button.textContent = title;
+    button.dataset.stepAction = action;
+    button.setAttribute("aria-label", label);
+    button.addEventListener("click", run);
+    return button;
+  }
+
+  function coefficientFields(step, index) {
+    const group = document.createElement("div");
+    group.className = "composition-coefficients";
+    for (const [coefficient, value] of Object.entries(step.coefficients)) {
+      const field = document.createElement("label");
+      const input = document.createElement("input");
+      input.type = "text";
+      input.value = value;
+      input.maxLength = 2048;
+      input.spellcheck = false;
+      input.autocomplete = "off";
+      input.dataset.coefficient = coefficient;
+      input.setAttribute("aria-label", "Coefficient " + coefficient + " de Möbius, étape " + (index + 1));
+      input.addEventListener("input", () => {
+        setSelected(selected.map((item) => item.key === step.key
+          ? { ...item, coefficients: { ...item.coefficients, [coefficient]: input.value } }
+          : item), false);
+      });
+      field.append(coefficient, input);
+      group.append(field);
+    }
+    return group;
+  }
+
+  function focusStep(key, action) {
+    const actions = [...chain.querySelectorAll('[data-composition-step="' + key + '"] button:not(:disabled)')];
+    (actions.find((button) => button.dataset.stepAction === action) ?? actions[0])?.focus();
+  }
 
   function updateChain() {
-    compiled = compileComposition(selected);
-    formula.textContent = compiled.formula;
+    updateFormula();
     empty.hidden = selected.length > 0;
-    chain.replaceChildren(...selected.map((id, index) => {
-      const step = document.createElement("li");
+    chain.replaceChildren(...selected.map((step, index) => {
+      const label = labels.get(step.presetId);
+      const item = document.createElement("li");
       const row = document.createElement("div");
+      const handle = document.createElement("span");
       const controls = document.createElement("div");
       row.className = "composition-step";
-      row.draggable = selected.length > 1;
-      row.dataset.compositionStep = id;
-      row.append(labels.get(id));
+      row.dataset.compositionStep = step.key;
+      handle.className = "composition-handle";
+      handle.draggable = selected.length > 1;
+      handle.textContent = label;
       controls.className = "composition-order";
 
       for (const [action, title, offset] of [["up", "Monter", -1], ["down", "Descendre", 1]]) {
-        const button = document.createElement("button");
-        button.type = "button";
-        button.dataset.direction = action;
-        button.textContent = title;
-        button.setAttribute("aria-label", title + " " + labels.get(id));
+        const button = actionButton(title, title + " " + label + ", étape " + (index + 1), action,
+          () => reorder(index, index + offset, step.key, action));
         button.disabled = index + offset < 0 || index + offset >= selected.length;
-        button.addEventListener("click", () => reorder(index, index + offset, id, action));
         controls.append(button);
       }
 
-      row.append(controls);
-      step.append(row);
-      return step;
+      controls.append(
+        actionButton("Répéter", "Répéter " + label + ", étape " + (index + 1), "repeat", () => {
+          const current = selected[index];
+          const copy = newStep(current.presetId, current.coefficients);
+          setSelected([...selected.slice(0, index + 1), copy, ...selected.slice(index + 1)]);
+          focusStep(copy.key, "repeat");
+        }),
+        actionButton("Retirer", "Retirer " + label + ", étape " + (index + 1), "remove", () => {
+          setSelected(selected.filter((entry) => entry.key !== step.key));
+          const neighbor = selected[Math.min(index, selected.length - 1)];
+          if (neighbor) focusStep(neighbor.key, "remove");
+          else buttons.get(step.presetId).focus();
+        }),
+      );
+      row.append(handle, controls);
+      if (step.coefficients) row.append(coefficientFields(step, index));
+      item.append(row);
+      return item;
     }));
 
     for (const [id, button] of buttons) {
-      const index = selected.indexOf(id);
-      button.setAttribute("aria-pressed", String(index !== -1));
-      button.textContent = index === -1 ? labels.get(id) : labels.get(id) + " · " + (index + 1);
+      const positions = selected.flatMap((step, index) => step.presetId === id ? [index + 1] : []);
+      const label = labels.get(id);
+      button.setAttribute("aria-pressed", String(positions.length > 0));
+      button.textContent = positions.length ? label + " · " + positions.join(", ") : label;
+      button.title = positions.length ? "Retirer la dernière occurrence de " + label : "Ajouter " + label;
     }
   }
 
-  function reorder(from, to, id, action) {
+  function reorder(from, to, key, action) {
     const next = moveStep(selected, from, to);
     if (next === selected) return;
-    selected = next;
-    updateChain();
-    if (action) {
-      const buttons = [...chain.querySelectorAll('[data-composition-step="' + id + '"] button:not(:disabled)')];
-      (buttons.find((button) => button.dataset.direction === action) ?? buttons[0])?.focus();
-    }
+    setSelected(next);
+    if (action) focusStep(key, action);
   }
 
   function targetRow(event) {
@@ -78,7 +157,7 @@ export function createCompositionControls(form, expression) {
 
   chain.addEventListener("dragstart", (event) => {
     const row = targetRow(event);
-    if (!row || !row.draggable) return;
+    if (!row || !event.target.matches(".composition-handle[draggable=true]")) return;
     dragged = row.dataset.compositionStep;
     event.dataTransfer.effectAllowed = "move";
     event.dataTransfer.setData("text/plain", dragged);
@@ -100,8 +179,8 @@ export function createCompositionControls(form, expression) {
     const row = targetRow(event);
     if (!dragged || !row) return;
     event.preventDefault();
-    const from = selected.indexOf(dragged);
-    const to = selected.indexOf(row.dataset.compositionStep);
+    const from = selected.findIndex((step) => step.key === dragged);
+    const to = selected.findIndex((step) => step.key === row.dataset.compositionStep);
     clearDrag();
     reorder(from, to);
   });
@@ -114,8 +193,8 @@ export function createCompositionControls(form, expression) {
     button.dataset.compositionPreset = id;
     button.textContent = label;
     button.addEventListener("click", () => {
-      selected = selected.includes(id) ? selected.filter((item) => item !== id) : [...selected, id];
-      updateChain();
+      const index = selected.findLastIndex((item) => item.presetId === id);
+      setSelected(index === -1 ? [...selected, newStep(id)] : selected.filter((_, at) => at !== index));
     });
     buttons.set(id, button);
     palette.append(button);
@@ -138,6 +217,10 @@ export function createCompositionControls(form, expression) {
 
   return {
     get active() { return enabled.checked; },
-    get compiled() { return compiled; },
+    get error() { return compileError; },
+    get compiled() {
+      if (compileError) throw compileError;
+      return compiled;
+    },
   };
 }

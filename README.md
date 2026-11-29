@@ -1,6 +1,13 @@
 # Picture2Complexe
 Complex image transformation studio with adaptive rendering, localized AI upscaling and GPU acceleration.
 
+## V0.1.7 · Occurrences et coefficients
+
+**Répéter** insère une copie juste après l’étape choisie. **Retirer**
+supprime cette occurrence. Les quatre coefficients de chaque transformation
+de Möbius sont indépendants. Utilise des expressions complexes constantes
+comme `1+i`. Le déterminant `ad − bc` doit être non nul.
+
 ## V0.1.6 · Réorganisation de la chaîne
 
 Glisse une fonction sur une autre pour changer sa position. Les boutons

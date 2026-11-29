@@ -69,7 +69,9 @@ function render() {
     resultEmpty.hidden = false;
     comparison.refresh();
     navigation.measure();
-    if (error instanceof ExpressionSyntaxError) {
+    if (composition.active && error === composition.error) {
+      showStatus(error.message, true);
+    } else if (error instanceof ExpressionSyntaxError) {
       expression.setAttribute("aria-invalid", "true");
       showStatus(error.message, true);
     } else {
