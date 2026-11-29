@@ -22,7 +22,7 @@ function image(width, height) {
 test("le transport direct Rust reproduit les pixels, pôles, collisions et compteurs", { skip }, () => {
   assert.ok(wasm);
   const expressions = ["z", "i*z", "z^2", "z^3", "1/z", "1e308*z", "tan(pi/2)", "0^0", "z^(-2)",
-    "conj(z)", "abs(z)", "exp(z)", "log(z)", "sqrt(z)", "sin(z)", "cos(z)", "tan(z)",
+    "conj(z)", "abs(z)", "exp(z)", "log(z)", "ln(z)", "sqrt(z)", "sin(z)", "cos(z)", "tan(z)",
     "sin(tan(exp(z)))", "mobius(z, i, 1, 1, 0)", "exp(i*pi/6)*z", "0", "z+.2-i/3"];
   for (const size of [[17, 17], [24, 13], [26, 20]]) {
     const source = image(...size);

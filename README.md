@@ -25,6 +25,11 @@ l’export restent en TypeScript/JavaScript. La suite compare les deux rendus
 sur les mêmes images. Elle signale les tests WebAssembly comme ignorés si
 le module n’a pas encore été construit.
 
+Les raccourcis incluent `z²`, `sqrt(z)`, `ln(z)`, `sin(z)`, `cos(z)`,
+`exp(z)` et `1/z`. Dans le champ libre, écris `z^2` pour une puissance.
+`ln` est un alias de `log`. Les noms des PNG indiquent la date et l’heure
+locales du téléchargement, la formule du dernier rendu et le mode utilisé.
+
 ## V0.2.3 · Planification multirésolution
 
 `planImageResolution` estime la demande locale en pixels à partir de la

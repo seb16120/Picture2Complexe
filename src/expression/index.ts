@@ -46,6 +46,7 @@ function unary(opcode: number, apply: (value: Complex) => ComplexValue): Builtin
 const builtins = new Map<string, Builtin>([
   ["exp", unary(instruction.exp, math.exp)],
   ["log", unary(instruction.log, math.log)],
+  ["ln", unary(instruction.log, math.log)],
   ["sqrt", unary(instruction.sqrt, math.sqrt)],
   ["sin", unary(instruction.sin, math.sin)],
   ["cos", unary(instruction.cos, math.cos)],

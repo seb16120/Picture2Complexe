@@ -137,3 +137,8 @@ test("longueur, nombre de jetons et imbrication plafonnés", () => {
   assert.throws(() => compileExpression("1^".repeat(33) + "z"), /trop imbriquée/);
   assertComplex(calculate(Array(128).fill("1").join("+")), complex(128));
 });
+
+test("ln désigne le même logarithme naturel complexe que log", () => {
+  assert.deepEqual(calculate("ln(z)", complex(-2, -0)), calculate("log(z)", complex(-2, -0)));
+  assert.equal(calculate("ln(0)"), null);
+});

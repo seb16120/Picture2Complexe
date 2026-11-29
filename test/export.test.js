@@ -59,7 +59,9 @@ test("l’export PNG attend un rendu, annonce ses dimensions et libère le lien 
   assert.equal(button.disabled, true);
   assert.equal(encode.length, 0);
 
-  exporter.ready("chaton.01.webp");
+  const timestamp = new Date(2026, 10, 29, 18, 15, 7, 58).getTime();
+  t.mock.method(Date, "now", () => timestamp);
+  exporter.ready("chaton.01.webp", "z^2", "direct");
   assert.equal(dimensions.textContent, "7 × 3 px");
   assert.equal(button.disabled, false);
   click(button);
@@ -70,7 +72,7 @@ test("l’export PNG attend un rendu, annonce ses dimensions et libère le lien 
   encode[0].callback(new Blob(["test"], { type: "image/png" }));
   await Promise.resolve();
 
-  assert.deepEqual(downloaded, [{ href: "blob:png", name: "chaton.01-transformee.png" }]);
+  assert.deepEqual(downloaded, [{ href: "blob:png", name: "chaton.01_2026-11-29_18-15-07-058_z^2_direct.png" }]);
   assert.equal(button.disabled, false);
   assert.equal(links.size, 0);
   assert.deepEqual(released, []);
@@ -81,12 +83,12 @@ test("l’export PNG attend un rendu, annonce ses dimensions et libère le lien 
 
 test("un nouvel import ou rendu invalide l’export en cours et ignore ses notifications tardives", async (t) => {
   const { encode, downloaded, button, dimensions, status, exporter } = setup(t);
-  exporter.ready("premier.png");
+  exporter.ready("premier.png", "i*z", "direct");
   click(button);
   exporter.clear();
   assert.equal(dimensions.textContent, "");
   assert.equal(button.disabled, true);
-  exporter.ready("second");
+  exporter.ready("second", "sin(z)", "direct");
   click(button);
 
   encode[0].callback(new Blob(["périmé"], { type: "image/png" }));
@@ -100,4 +102,30 @@ test("un nouvel import ou rendu invalide l’export en cours et ignore ses notif
   assert.equal(button.disabled, false);
   assert.match(status.textContent, /Impossible/);
   assert.equal(downloaded.length, 0);
+});
+
+test("le nom décrit le rendu, élimine les caractères interdits et borne les formules longues", async (t) => {
+  const timestamp = new Date(2026, 10, 29, 18, 15, 7, 58).getTime();
+  t.mock.method(Date, "now", () => timestamp);
+  const { button, encode, downloaded, exporter } = setup(t);
+  exporter.ready("Été 2026?.jpg", "sqrt(1/z)+i*z", "inverse-bilinear-prefiltre");
+  click(button);
+  encode[0].callback(new Blob(["test"], { type: "image/png" }));
+  await Promise.resolve();
+  click(button);
+  encode[1].callback(new Blob(["test"], { type: "image/png" }));
+  await Promise.resolve();
+
+  assert.deepEqual(downloaded.map((entry) => entry.name), [
+    "Ete2026_2026-11-29_18-15-07-058_sqrt(1-div-z)+i-fois-z_inverse-bilinear-prefiltre.png",
+    "Ete2026_2026-11-29_18-15-07-058-2_sqrt(1-div-z)+i-fois-z_inverse-bilinear-prefiltre.png",
+  ]);
+
+  const long = "sin(".repeat(50) + "z" + ")".repeat(50);
+  exporter.ready("mire.png", long, "direct");
+  click(button);
+  encode[2].callback(new Blob(["test"], { type: "image/png" }));
+  await Promise.resolve();
+  assert.match(downloaded[2].name, /^mire_2026-11-29_18-15-07-058-3_sin.*-[a-f0-9]{8}_direct\.png$/);
+  assert.ok(downloaded[2].name.length < 150);
 });

@@ -41,6 +41,13 @@
           <button type="button" data-expression="i*z" data-inverse-preset="rotate90" aria-pressed="false">Rotation +90°</button>
           <button type="button" data-expression="exp(i*pi/6)*z" data-inverse-preset="rotate30" aria-pressed="false">Rotation +30°</button>
           <button type="button" data-expression="z/2" data-inverse-preset="shrink50" aria-pressed="false">Réduction ×0,5</button>
+          <button type="button" data-expression="z^2" aria-pressed="false">z²</button>
+          <button type="button" data-expression="sqrt(z)" aria-pressed="false">√z</button>
+          <button type="button" data-expression="ln(z)" aria-pressed="false">ln(z)</button>
+          <button type="button" data-expression="sin(z)" aria-pressed="false">sin(z)</button>
+          <button type="button" data-expression="cos(z)" aria-pressed="false">cos(z)</button>
+          <button type="button" data-expression="exp(z)" aria-pressed="false">exp(z)</button>
+          <button type="button" data-expression="1/z" aria-pressed="false">1/z</button>
         </div>
         <div class="sampling-control" id="sampling-control">
           <label for="sampling-method">Mode de rendu</label>
@@ -51,7 +58,7 @@
             <option value="bicubic">Bicubique</option>
             <option value="lanczos">Lanczos</option>
           </select>
-          <span id="sampling-help">Choisis un préréglage pour activer les filtres.</span>
+          <span id="sampling-help">Les filtres sont disponibles pour l’identité, les rotations et la réduction.</span>
           <label class="prefilter-toggle" id="prefilter-control" hidden><input id="prefilter" type="checkbox" checked> Préfiltrer la réduction</label>
         </div>
         <div class="composition-builder" id="composition-builder" hidden>

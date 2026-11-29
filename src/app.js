@@ -13,7 +13,7 @@ const form = document.querySelector("#transform-form");
 const expression = document.querySelector("#expression");
 const renderButton = document.querySelector("#render");
 const composition = createCompositionControls(form, expression);
-const presets = [...form.querySelectorAll("[data-inverse-preset]")];
+const presets = [...form.querySelectorAll("#manual-presets [data-expression]")];
 const sampling = form.querySelector("#sampling-method");
 const samplingControl = form.querySelector("#sampling-control");
 const samplingHelp = form.querySelector("#sampling-help");
@@ -67,7 +67,7 @@ function updateSamplingControls() {
   samplingHelp.hidden = available;
   prefilterControl.hidden = inverse?.footprint !== 2 || preferredSampling === "direct";
   for (const preset of presets) {
-    preset.setAttribute("aria-pressed", String(available && preset === selectedPreset));
+    preset.setAttribute("aria-pressed", String(!composition.active && preset === selectedPreset && preset.dataset.expression === expression.value));
   }
 }
 
@@ -78,14 +78,17 @@ function render() {
   expression.removeAttribute("aria-invalid");
   try {
     const inverse = preferredSampling !== "direct" ? activeInverse() : undefined;
+    const composed = composition.active ? composition.compiled : null;
+    const formula = composed?.formula ?? expression.value;
+    const footprint = inverse && prefilter.checked ? inverse.footprint : 1;
+    const exportMode = inverse ? "inverse-" + preferredSampling + (footprint === 2 ? "-prefiltre" : "") : "direct";
     let nativeImage;
     let image;
     if (inverse) {
-      const footprint = prefilter.checked ? inverse.footprint : 1;
       nativeImage = wasmRenderer?.inverse(sourcePixels, selectedPreset.dataset.inversePreset, preferredSampling, footprint);
       image = nativeImage ?? renderInverse(sourcePixels, inverse, preferredSampling, footprint);
     } else {
-      const transform = composition.active ? composition.compiled : compileExpression(expression.value);
+      const transform = composed ?? compileExpression(formula);
       nativeImage = wasmRenderer?.direct(sourcePixels, transform);
       image = nativeImage ?? renderDirect(sourcePixels, transform);
     }
@@ -107,7 +110,7 @@ function render() {
     if (image.collisions) skipped.push(countFormat.format(image.collisions) + " en collision");
     const skippedTitle = inverse ? "Pixels de sortie transparents" : "Pixels ignorés";
     showStatus(skipped.length ? skippedTitle + " · " + skipped.join(" · ") : "");
-    pngExport.ready(filename.textContent);
+    pngExport.ready(filename.textContent, formula, exportMode);
   } catch (error) {
     result.hidden = true;
     resultEmpty.hidden = false;
