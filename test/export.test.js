@@ -1,8 +1,41 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
 import { createPngExport } from "../src/export/png.js";
+import { centerVisiblePixels, exportSize, fitTransformBounds } from "../src/export/framing.js";
+import { compileExpression } from "../src/expression/index.ts";
+import { measureDirectBounds, renderDirect } from "../src/render/direct.ts";
 
-function setup(t) {
+test("les formats d’export sont exacts et les dimensions libres sont validées", () => {
+  const portrait = { width: 1600, height: 1200 };
+  assert.deepEqual(exportSize(portrait, "original"), portrait);
+  assert.deepEqual(exportSize(portrait, "square"), { width: 1600, height: 1600 });
+  assert.deepEqual(exportSize(portrait, "wide"), { width: 1600, height: 900 });
+  assert.deepEqual(exportSize(portrait, "portrait"), { width: 900, height: 1600 });
+  assert.deepEqual(exportSize(portrait, "custom", 234, 567), { width: 234, height: 567 });
+  assert.equal(exportSize(portrait, "custom", NaN, 567), null);
+  assert.equal(exportSize(portrait, "custom", 8192, 8192), null);
+  const large = exportSize({ width: 7680, height: 4320 }, "square");
+  assert.equal(large.width, large.height);
+  assert.ok(large.width * large.height <= 8192 * 4320);
+});
+
+test("le centrage reprend les pixels hors cadre et respecte les marges transparentes", () => {
+  const source = { width: 9, height: 7, data: new Uint8ClampedArray(9 * 7 * 4) };
+  for (let y = 2; y < 5; y++) {
+    for (let x = 6; x < 9; x++) source.data[(y * 9 + x) * 4 + 3] = 255;
+  }
+  const transform = compileExpression("z+2");
+  assert.equal(renderDirect(source, transform).outside, 9);
+  const bounds = measureDirectBounds(source, transform);
+  const frame = fitTransformBounds({ width: 11, height: 9 }, bounds);
+  const result = renderDirect(source, transform, frame);
+  assert.equal(result.outside, 0);
+  assert.equal(result.data[(4 * 11 + 5) * 4 + 3], 255);
+  assert.deepEqual(centerVisiblePixels(result), { x: 0, y: 0 });
+  assert.deepEqual(centerVisiblePixels(source), { x: -3, y: 0 });
+});
+
+function setup(t, config = {}) {
   const encode = [];
   const downloaded = [];
   const released = [];
@@ -45,9 +78,47 @@ function setup(t) {
   });
   t.mock.method(URL, "revokeObjectURL", (url) => released.push(url));
 
-  const exporter = createPngExport({ canvas, button, dimensions, status });
+  const exporter = createPngExport({ canvas, button, dimensions, status, ...config });
   return { encode, downloaded, released, links, next, button, dimensions, status, exporter };
 }
+
+test("l’aperçu suit les derniers réglages et ignore les demandes périmées", (t) => {
+  const scheduled = [];
+  const frames = [];
+  const original = globalThis.requestAnimationFrame;
+  globalThis.requestAnimationFrame = (callback) => scheduled.push(callback);
+  t.after(() => {
+    if (original === undefined) delete globalThis.requestAnimationFrame;
+    else globalThis.requestAnimationFrame = original;
+  });
+  const options = {
+    group: new EventTarget(), format: { value: "original" }, center: { checked: false },
+    width: { valueAsNumber: 0 }, height: { valueAsNumber: 0 }, custom: {}, size: {},
+  };
+  const { exporter, button } = setup(t, { options, onPreview: (frame) => frames.push(frame) });
+  exporter.ready("test.svg", "z", "vectoriel", undefined, {
+    size: { width: 1024, height: 640 },
+    frameMarkup: ({ width, height }, centered) => width + "x" + height + "/" + centered,
+    expectsTransparency: ({ width, height }, centered) => height > width && centered,
+  });
+  options.format.value = "wide";
+  options.group.dispatchEvent(new Event("input"));
+  options.format.value = "portrait";
+  options.center.checked = true;
+  options.group.dispatchEvent(new Event("input"));
+  for (const callback of scheduled.splice(0)) callback();
+  assert.deepEqual(frames, [{ size: { width: 576, height: 1024 }, centered: true, markup: "576x1024/true", expectsTransparency: true }]);
+  assert.equal(button.disabled, false);
+  options.format.value = "custom";
+  options.group.dispatchEvent(new Event("input"));
+  assert.equal(button.disabled, true);
+  assert.match(frames.at(-1).error, /dimensions PNG valides/);
+  options.format.value = "square";
+  options.group.dispatchEvent(new Event("input"));
+  exporter.clear();
+  for (const callback of scheduled.splice(0)) callback();
+  assert.equal(frames.length, 2);
+});
 
 function click(button) {
   button.dispatchEvent(new Event("click"));
@@ -79,6 +150,25 @@ test("l’export PNG attend un rendu, annonce ses dimensions et libère le lien 
   assert.equal(next.length, 1);
   next[0]();
   assert.deepEqual(released, ["blob:png"]);
+});
+
+test("l’export PNG vectoriel garde sa définition lorsque le canvas de navigation change", async (t) => {
+  const { encode, button, dimensions, exporter } = setup(t);
+  let exportedSize;
+  exporter.ready("courbe.svg", "z", "vectoriel", undefined, {
+    size: { width: 4096, height: 2048 },
+    async makeCanvas(size) {
+      exportedSize = size;
+      return { toBlob(callback) { encode.push({ callback }); } };
+    },
+  });
+  assert.equal(dimensions.textContent, "4096 × 2048 px");
+  click(button);
+  await Promise.resolve();
+  assert.deepEqual(exportedSize, { width: 4096, height: 2048 });
+  encode[0].callback(new Blob(["test"], { type: "image/png" }));
+  await Promise.resolve();
+  assert.equal(button.disabled, false);
 });
 
 test("un nouvel import ou rendu invalide l’export en cours et ignore ses notifications tardives", async (t) => {

@@ -30,6 +30,68 @@ Les raccourcis incluent `z²`, `sqrt(z)`, `ln(z)`, `sin(z)`, `cos(z)`,
 `ln` est un alias de `log`. Les noms des PNG indiquent la date et l’heure
 locales du téléchargement, la formule du dernier rendu et le mode utilisé.
 
+## Assemblage de fonctions
+
+Coche **Assembler des fonctions**. La première ligne initialise la
+formule. Les liaisons suivantes combinent les lignes de gauche à droite.
+**Composer** applique la fonction de la ligne au résultat précédent ;
+**En exposant de** élève ce résultat à la puissance donnée par la ligne.
+**Suite** termine un enchaînement sur la dernière ligne.
+
+Coche **Parenthèse** sur la ligne qui ferme un groupe et sélectionne sa
+ligne d’ouverture. Les groupes peuvent s’imbriquer. La case **Modifier
+la formule** permet une saisie libre à partir de la formule affichée ;
+décocher la case revient à la formule des lignes.
+
+L’inverse accepte un numérateur `a` et un coefficient `b` au dénominateur.
+Le sinus, le cosinus, le logarithme et les fonctions apparentées acceptent
+un coefficient `a` devant la fonction et un coefficient `b` dans son
+argument. Le champ `p` règle la puissance de l’argument. Les préréglages
+Carré, Cube et Puissance suivent la forme `a*z^(p*b)`, avec un exposant de
+base de 2, 3 et 2 respectivement. La sauvegarde locale conserve les
+liaisons, les groupes et les paramètres de chaque ligne.
+
+## Import SVG
+
+Les tracés et formes simples d’un SVG sont déformés en coordonnées
+vectorielles. Le moteur approxime les courbes par subdivision adaptative.
+**Télécharger le SVG** conserve les tracés modifiables. **Télécharger le
+PNG** dessine ces mêmes tracés à la taille choisie pour l’export.
+La définition de l’aperçu règle uniquement le nombre de pixels affichés.
+
+Les dégradés simples sont recalés sur les formes déformées. Une coupure
+sépare les traits. Quand un remplissage ou des subdivisions manquent,
+**Télécharger le SVG partiel** conserve les tracés disponibles.
+Les éléments non pris en charge (par exemple texte, masques et filtres)
+sont affichés via le moteur de pixels avec un message explicite.
+
+## Format et centrage de l’export PNG
+
+Choisis le format d’origine, 1:1, 16:9, 9:16 ou une largeur et une hauteur
+personnalisées. Les formats prédéfinis visent le plus grand côté du rendu,
+dans la limite des dimensions disponibles. Les proportions de l’image
+sont conservées et les marges restent transparentes.
+
+**Centrer automatiquement le PNG** ajuste la position du motif avant
+l’export à partir de ses limites transformées. Le calcul reprend l’image
+source et peut récupérer des zones hors du cadre de l’aperçu. Si le motif
+dépasse le format choisi, il est réduit uniformément pour y tenir. La
+navigation reste indépendante du téléchargement.
+
+## Aperçu expérimental · Maillage adaptatif
+
+Ajoute `?mesh=1` à l’adresse du studio local, après avoir reconstruit le
+module WebAssembly. Le maillage transforme des cellules de l’image source,
+puis échantillonne l’image dans les triangles projetés. Les rendus inverses
+des préréglages restent accessibles. En cas de limite du rasteriseur, le
+studio indique le retour au transport direct.
+
+Le statut distingue les pixels couverts par la géométrie approchée, ceux
+qui sont couverts et transparents, et les cellules source incertaines.
+Si le rasteriseur refuse les dimensions du rendu, le studio essaie une
+fois à demi-définition avant le retour au transport direct. Un aperçu de
+maillage réduit ou incomplet n’est pas proposé à l’export.
+
 ## V0.2.3 · Planification multirésolution
 
 `planImageResolution` estime la demande locale en pixels à partir de la
@@ -128,6 +190,11 @@ et changements de coefficients. L’historique garde jusqu’à 64 états de la
 chaîne, état courant compris. Une nouvelle modification après une annulation
 efface la suite qu’on pouvait rétablir. Les images restent en dehors de
 l’historique. Clique sur **Transformer** pour appliquer la chaîne restaurée.
+
+**Tout effacer** vide la chaîne en une étape que tu peux annuler.
+**Enregistrer** garde la dernière composition valide dans ce navigateur,
+avec les paramètres de chaque occurrence. **Charger** la restaure, même
+après rechargement de la page. Seule la composition est enregistrée.
 
 ## V0.1.7 · Occurrences et coefficients
 

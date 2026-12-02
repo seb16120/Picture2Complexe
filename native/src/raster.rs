@@ -241,7 +241,11 @@ pub fn inverse(
                 (snap(cx + (re * cos + im * sin) * scale, tolerance),
                  snap(cy - (im * cos - re * sin) * scale, tolerance))
             }
-            _ => (2.0 * x - cx, 2.0 * y - cy),
+            3 => (2.0 * x - cx, 2.0 * y - cy),
+            4 => (2.0 * cx - x, 2.0 * cy - y),
+            5 => (cx + y - cy, cy + cx - x),
+            6 => (cx + (x - cx) * 0.5, cy + (y - cy) * 0.5),
+            _ => unreachable!("validated inverse preset"),
         };
         if !sampler.sample(source_x, source_y, pixel) {
             counts.outside += 1;

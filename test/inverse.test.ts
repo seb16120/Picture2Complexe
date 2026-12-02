@@ -33,6 +33,27 @@ test("les inverses analytiques sont associés aux préréglages exacts", () => {
   }
 });
 
+test("les rotations de 180° et 270° suivent le même cadrage que le transport direct", () => {
+  for (const [id, formula] of [["rotate180", "-z"], ["rotate270", "-i*z"]]) {
+    for (const [width, height] of [[4, 4], [6, 4], [5, 3]]) {
+      const source = numberedImage(width, height);
+      const result = renderInverse(source, getInversePreset(id)!, "nearest");
+      assert.deepEqual(result.data, renderDirect(source, compileExpression(formula)).data, id);
+    }
+  }
+});
+
+test("l’agrandissement ×2 échantillonne autour du centre et garde les dimensions du cadre", () => {
+  const source = numberedImage(5, 3);
+  const preset = getInversePreset("enlarge200")!;
+  const result = renderInverse(source, preset, "nearest");
+  assert.deepEqual(labels(result), [[7, 8, 8, 9, 9], [7, 8, 8, 9, 9], [12, 13, 13, 14, 14]]);
+  assert.equal(result.width, 5);
+  assert.equal(result.height, 3);
+  assert.equal(result.outside, 0);
+  assert.equal(preset.footprint, 1);
+});
+
 test("l’identité conserve le cadre et l’alpha avec les quatre filtres", () => {
   const source = numberedImage(5, 3);
   source.data.set([113, 72, 201, 128], 4);

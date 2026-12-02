@@ -1,4 +1,8 @@
-import { constrainView, fitImage, imageOffset, initialView, moveView, zoomStep } from "./geometry.js";
+import { decodeSvgMarkup } from "../svg-import.js";
+import {
+  constrainView, fitImage, imageOffset, initialView, moveView,
+  rasterZoomLimit, vectorZoomLimit, visibleImage, zoomStep,
+} from "./geometry.js";
 
 const zoomFormat = new Intl.NumberFormat("fr-FR", { maximumFractionDigits: 2 });
 
@@ -19,6 +23,59 @@ function gesture(pointers, rect) {
   };
 }
 
+function queueVectorPaint(pane, view, frame) {
+  const vector = pane.vector;
+  const showOutsideFrame = vector.allowOverflow && view.zoom < 1;
+  const region = visibleImage(view, frame, vector, showOutsideFrame);
+  const pixelRatio = window.devicePixelRatio || 1;
+  const width = Math.max(1, Math.round(region.width * pixelRatio));
+  const height = Math.max(1, Math.round(region.height * pixelRatio));
+  const signature = [region.x, region.y, region.width, region.height, ...region.box, width, height].join(" ");
+  if (pane.vectorSignature === signature) return;
+  pane.vectorSignature = signature;
+  pane.vectorRequest = { vector, region, width, height, showOutsideFrame };
+  scheduleVectorPaint(pane);
+}
+
+function scheduleVectorPaint(pane) {
+  if (pane.painting || !pane.vectorRequest) return;
+  pane.painting = true;
+  requestAnimationFrame(async () => {
+    const request = pane.vectorRequest;
+    pane.vectorRequest = null;
+    try {
+      if (!request) return;
+      const { vector, region, width, height, showOutsideFrame } = request;
+      const inner = showOutsideFrame ? vector.markup.replace("<svg ", '<svg overflow="visible" ') : vector.markup;
+      const markup = '<svg xmlns="http://www.w3.org/2000/svg" width="' + width + '" height="' + height
+        + '" viewBox="' + region.box.join(" ") + '" preserveAspectRatio="none">' + inner + "</svg>";
+      const decoded = await decodeSvgMarkup(markup, width, height);
+      try {
+        const { canvas } = pane;
+        if (pane.vector !== vector || canvas.hidden) return;
+        if (canvas.width !== width) canvas.width = width;
+        if (canvas.height !== height) canvas.height = height;
+        const context = canvas.getContext("2d");
+        context.clearRect(0, 0, width, height);
+        context.drawImage(decoded.image, 0, 0, width, height);
+        canvas.style.width = region.width + "px";
+        canvas.style.height = region.height + "px";
+        canvas.style.transform = "translate(" + region.x + "px, " + region.y + "px)";
+        vector.onPaint?.(region.box);
+      } finally {
+        decoded.close();
+      }
+    } catch (error) {
+      // Keep the last frame when a single viewport decode fails.
+      if (request?.vector === pane.vector && !pane.canvas.hidden) pane.vector?.onPaint?.(null, error);
+      if (!pane.vectorRequest) pane.vectorSignature = null;
+    } finally {
+      pane.painting = false;
+      scheduleVectorPaint(pane);
+    }
+  });
+}
+
 export function createNavigation(previews, sync) {
   const panes = [...previews.querySelectorAll("figure")].map((figure) => ({
     viewport: figure.querySelector(".preview"),
@@ -29,24 +86,48 @@ export function createNavigation(previews, sync) {
     pinch: null,
     view: initialView,
     frame: null,
+    vector: null,
+    rasterSize: null,
+    vectorRequest: null,
+    vectorSignature: null,
+    painting: false,
   }));
   let lastPane = panes[0];
   let previousSourceView = null;
   let previousLastPane = null;
 
+  function paintCanvas(pane, view, frame) {
+    if (pane.vector) {
+      queueVectorPaint(pane, view, frame);
+      return;
+    }
+    const { x, y } = imageOffset(view, frame);
+    pane.canvas.style.width = frame.width + "px";
+    pane.canvas.style.height = frame.height + "px";
+    pane.canvas.style.transform = "translate(" + x + "px, " + y + "px) scale(" + view.zoom + ")";
+  }
+
   function paint(pane) {
     if (!pane.frame) return;
 
-    const { x, y } = imageOffset(pane.view, pane.frame);
-    pane.canvas.style.transform = "translate(" + x + "px, " + y + "px) scale(" + pane.view.zoom + ")";
+    paintCanvas(pane, pane.view, pane.frame);
     pane.zoomLabel.textContent = "×" + zoomFormat.format(pane.view.zoom);
 
     if (previousSourceView !== null && pane === panes[0]) {
-      const resultStyle = panes[1].canvas.style;
-      resultStyle.width = pane.canvas.style.width;
-      resultStyle.height = pane.canvas.style.height;
-      resultStyle.transform = pane.canvas.style.transform;
+      const result = panes[1];
+      const size = result.vector ?? result.rasterSize ?? result.canvas;
+      const frame = fitImage(pane.frame.viewportWidth, pane.frame.viewportHeight, size.width, size.height);
+      paintCanvas(result, pane.view, frame);
     }
+  }
+
+  function maxZoom(pane) {
+    const visible = sync.checked ? panes.filter((candidate) => candidate.frame) : [pane];
+    return visible.every((candidate) => candidate.vector) ? vectorZoomLimit : rasterZoomLimit;
+  }
+
+  function move(pane, view, from, to, factor) {
+    return moveView(view, pane.frame, from, to, factor, maxZoom(pane));
   }
 
   function rebasePinch(pane) {
@@ -80,15 +161,13 @@ export function createNavigation(previews, sync) {
     for (const pane of panes) {
       const { width, height } = pane.viewport.getBoundingClientRect();
       const available = !pane.canvas.hidden && width > 0 && height > 0;
-      pane.frame = available ? fitImage(width, height, pane.canvas.width, pane.canvas.height) : null;
+      const size = pane.vector ?? pane.rasterSize ?? pane.canvas;
+      pane.frame = available ? fitImage(width, height, size.width, size.height) : null;
       pane.viewport.tabIndex = available ? 0 : -1;
       pane.viewport.classList.toggle("navigable", available);
       for (const button of pane.buttons) button.disabled = !available;
 
-      if (available) {
-        pane.canvas.style.width = pane.frame.width + "px";
-        pane.canvas.style.height = pane.frame.height + "px";
-      } else {
+      if (!available) {
         pane.pointers.clear();
         pane.viewport.classList.remove("dragging");
         pane.zoomLabel.textContent = "";
@@ -109,7 +188,7 @@ export function createNavigation(previews, sync) {
 
   function zoomBy(pane, factor) {
     const center = viewportCenter(pane.frame);
-    update(pane, moveView(pane.view, pane.frame, center, center, factor));
+    update(pane, move(pane, pane.view, center, center, factor));
   }
 
   for (const pane of panes) {
@@ -122,7 +201,7 @@ export function createNavigation(previews, sync) {
       const anchor = { x: event.clientX - left, y: event.clientY - top };
       const unit = event.deltaMode === 1 ? 16 : event.deltaMode === 2 ? pane.frame.viewportHeight : 1;
       const factor = Math.exp(-event.deltaY * unit / 400);
-      update(pane, moveView(pane.view, pane.frame, anchor, anchor, factor));
+      update(pane, move(pane, pane.view, anchor, anchor, factor));
     }, { passive: false });
 
     viewport.addEventListener("pointerdown", (event) => {
@@ -142,7 +221,7 @@ export function createNavigation(previews, sync) {
       const end = gesture(pointers, rect);
 
       // Pointer events for the two fingers may arrive separately at a zoom limit.
-      update(pane, moveView(start.view, pane.frame, start.anchor, end.anchor, end.span / start.span), pane.pinch !== null);
+      update(pane, move(pane, start.view, start.anchor, end.anchor, end.span / start.span), pane.pinch !== null);
     });
 
     function endGesture(event) {
@@ -167,7 +246,7 @@ export function createNavigation(previews, sync) {
       else if (event.key === "-") zoomBy(pane, 1 / zoomStep);
       else if (event.key === "0" || event.key === "Home") update(pane, initialView);
       else if (Object.hasOwn(offsets, event.key)) {
-        update(pane, moveView(pane.view, pane.frame, { x: 0, y: 0 }, offsets[event.key]));
+        update(pane, move(pane, pane.view, { x: 0, y: 0 }, offsets[event.key]));
       } else {
         return;
       }
@@ -193,6 +272,24 @@ export function createNavigation(previews, sync) {
 
   return {
     measure,
+    resetPreview(canvas, zoom = 1) {
+      const pane = previousSourceView !== null ? panes[0] : panes.find((candidate) => candidate.canvas === canvas);
+      if (!pane) return;
+      pane.view = { ...initialView, zoom };
+      lastPane = pane;
+      measure();
+    },
+    setVectorPreview(canvas, vector) {
+      const pane = panes.find((candidate) => candidate.canvas === canvas);
+      pane.vector = vector;
+      pane.rasterSize = null;
+      pane.vectorRequest = null;
+      pane.vectorSignature = null;
+    },
+    setRasterSize(canvas, size) {
+      const pane = panes.find((candidate) => candidate.canvas === canvas);
+      pane.rasterSize = size;
+    },
     setComparison(active) {
       const source = panes[0];
       if (active) {

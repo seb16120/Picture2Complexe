@@ -6,11 +6,17 @@ const assets = new Map([
   ["/", ["index.html", "text/html"]],
   ["/src/style.css", ["src/style.css", "text/css"]],
   ["/src/app.js", ["src/app.js", "text/javascript"]],
+  ["/src/svg-import.js", ["src/svg-import.js", "text/javascript"]],
+  ["/src/render/svg-path.js", ["src/render/svg-path.js", "text/javascript"]],
+  ["/src/render/svg-geometry.js", ["src/render/svg-geometry.js", "text/javascript"]],
+  ["/src/render/svg-render.js", ["src/render/svg-render.js", "text/javascript"]],
+  ["/src/export/framing.js", ["src/export/framing.js", "text/javascript"]],
   ["/src/export/png.js", ["src/export/png.js", "text/javascript"]],
   ["/src/view/geometry.js", ["src/view/geometry.js", "text/javascript"]],
   ["/src/view/navigation.js", ["src/view/navigation.js", "text/javascript"]],
   ["/src/view/comparison.js", ["src/view/comparison.js", "text/javascript"]],
   ["/src/render/direct.ts", ["src/render/direct.ts", "text/javascript"]],
+  ["/src/render/mesh-geometry.ts", ["src/render/mesh-geometry.ts", "text/javascript"]],
   ["/src/render/wasm.js", ["src/render/wasm.js", "text/javascript"]],
   ["/engine.wasm", ["native/target/wasm32-unknown-unknown/release/picture2complexe_engine.wasm", "application/wasm"]],
   ["/src/render/inverse.ts", ["src/render/inverse.ts", "text/javascript"]],
@@ -44,7 +50,7 @@ const server = createServer(async (request, response) => {
     const body = path.endsWith(".ts") ? stripTypeScriptTypes(source.toString("utf8")) : source;
     response.writeHead(200, {
       "Content-Type": binary ? mime : mime + "; charset=utf-8",
-      "Content-Security-Policy": "default-src 'self'; script-src 'self' 'wasm-unsafe-eval'; connect-src 'self'; object-src 'none'; form-action 'none'",
+      "Content-Security-Policy": "default-src 'self'; script-src 'self' 'wasm-unsafe-eval'; img-src 'self' blob:; connect-src 'self'; object-src 'none'; form-action 'none'",
       "X-Content-Type-Options": "nosniff",
     }).end(body);
   } catch (error) {

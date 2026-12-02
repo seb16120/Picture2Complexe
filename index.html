@@ -10,7 +10,10 @@
 <body>
   <main class="studio">
     <header>
-      <h1>Picture2Complexe</h1>
+      <div class="studio-title">
+        <h1>Picture2Complexe</h1>
+        <button id="theme-toggle" type="button" aria-pressed="false">Mode sombre</button>
+      </div>
       <p>Transforme une image avec une fonction complexe sur ton appareil.</p>
       <p id="render-engine" hidden></p>
     </header>
@@ -18,36 +21,65 @@
     <section class="controls" aria-label="Paramètres du rendu">
       <div class="import">
         <label class="file-picker">
-          <input id="image-file" type="file" accept="image/*">
+          <input id="image-file" type="file" accept="image/*,.svg">
           <span>Choisir une image</span>
         </label>
         <span id="filename" class="filename"></span>
+        <div class="import-svg" id="svg-settings" hidden>
+          <label for="svg-resolution">Définition SVG</label>
+          <select id="svg-resolution" aria-describedby="svg-resolution-help">
+            <option value="1024">1 024 px</option>
+            <option value="2048" selected>2 048 px</option>
+            <option value="4096">4 096 px</option>
+          </select>
+          <small id="svg-resolution-help">Côté le plus long pour l’export d’origine</small>
+        </div>
       </div>
 
       <form id="transform-form">
         <div class="expression-heading">
           <label for="expression" id="manual-expression-label">Fonction complexe <var>f(z)</var></label>
-          <span id="composed-expression-label" hidden>Fonction composée <var>f(z)</var></span>
-          <label class="composition-toggle"><input id="composition-enabled" type="checkbox"> Composer des fonctions</label>
+          <span id="composed-expression-label" hidden>Fonction assemblée <var>f(z)</var></span>
+          <div class="composition-mode">
+            <label class="composition-toggle"><input id="composition-enabled" type="checkbox"> Assembler des fonctions</label>
+            <label class="composition-toggle" id="composition-unlock-control" hidden><input id="composition-unlock" type="checkbox"> Modifier la formule</label>
+          </div>
         </div>
         <div class="form-row">
           <input id="expression" type="text" value="z" required maxlength="2048"
             autocomplete="off" autocapitalize="off" spellcheck="false">
           <output id="composed-formula" class="composed-formula" aria-labelledby="composed-expression-label" hidden>z</output>
+          <textarea id="composition-editor" class="composed-formula" aria-labelledby="composed-expression-label" rows="2"
+            spellcheck="false" autocapitalize="off" hidden disabled></textarea>
           <button id="render" class="primary" type="submit" disabled>Transformer</button>
         </div>
         <div class="presets" id="manual-presets" aria-label="Fonctions prédéfinies">
           <button type="button" data-expression="z" data-inverse-preset="identity" aria-pressed="false">Identité</button>
-          <button type="button" data-expression="i*z" data-inverse-preset="rotate90" aria-pressed="false">Rotation +90°</button>
           <button type="button" data-expression="exp(i*pi/6)*z" data-inverse-preset="rotate30" aria-pressed="false">Rotation +30°</button>
+          <button type="button" data-expression="i*z" data-inverse-preset="rotate90" aria-pressed="false">Rotation +90°</button>
+          <button type="button" data-expression="-z" data-inverse-preset="rotate180" aria-pressed="false">Rotation +180°</button>
+          <button type="button" data-expression="-i*z" data-inverse-preset="rotate270" aria-pressed="false">Rotation +270°</button>
           <button type="button" data-expression="z/2" data-inverse-preset="shrink50" aria-pressed="false">Réduction ×0,5</button>
+          <button type="button" data-expression="2*z" data-inverse-preset="enlarge200" aria-pressed="false">Agrandissement ×2</button>
           <button type="button" data-expression="z^2" aria-pressed="false">z²</button>
           <button type="button" data-expression="sqrt(z)" aria-pressed="false">√z</button>
           <button type="button" data-expression="ln(z)" aria-pressed="false">ln(z)</button>
           <button type="button" data-expression="sin(z)" aria-pressed="false">sin(z)</button>
           <button type="button" data-expression="cos(z)" aria-pressed="false">cos(z)</button>
+          <button type="button" data-expression="tan(z)" aria-pressed="false">tan(z)</button>
           <button type="button" data-expression="exp(z)" aria-pressed="false">exp(z)</button>
-          <button type="button" data-expression="1/z" aria-pressed="false">1/z</button>
+          <button type="button" data-expression="1/z" aria-pressed="false">Inverse · 1/z</button>
+        </div>
+        <div class="sampling-control" id="manual-examples">
+          <label for="function-example">Exemples</label>
+          <select id="function-example">
+            <option value="">Aucune</option>
+            <option value="0.9*z*exp(1.6*i*abs(z)^2)">Tourbillon radial</option>
+            <option value="sin(1.15*z)+0.18*z^2">Ondulation asymétrique</option>
+            <option value="(exp(0.8*z)-1)/1.25">Éventail exponentiel</option>
+            <option value="0.85*z/(1+0.25*z)">Perspective de Möbius</option>
+            <option value="1.6*(sin(cos(z))-0.7)">Pétale trigonométrique</option>
+          </select>
         </div>
         <div class="sampling-control" id="sampling-control">
           <label for="sampling-method">Mode de rendu</label>
@@ -58,30 +90,57 @@
             <option value="bicubic">Bicubique</option>
             <option value="lanczos">Lanczos</option>
           </select>
-          <span id="sampling-help">Les filtres sont disponibles pour l’identité, les rotations et la réduction.</span>
+          <span id="sampling-help">Les filtres sont disponibles pour l’identité, les rotations, la réduction et l’agrandissement.</span>
           <label class="prefilter-toggle" id="prefilter-control" hidden><input id="prefilter" type="checkbox" checked> Préfiltrer la réduction</label>
         </div>
         <div class="composition-builder" id="composition-builder" hidden>
-          <div class="composition-palette" id="composition-palette" role="group" aria-label="Fonctions à composer"></div>
-          <p class="composition-empty" id="composition-empty">Choisis les fonctions dans l’ordre où tu veux les appliquer.</p>
-          <div class="composition-order" role="group" aria-label="Historique de composition">
+          <div class="composition-palette" id="composition-palette" role="group" aria-label="Fonctions à assembler"></div>
+          <p class="composition-empty" id="composition-empty">Ajoute des fonctions et choisis leur liaison sur chaque ligne.</p>
+          <div class="composition-order" role="group" aria-label="Commandes de composition">
             <button type="button" id="composition-undo" disabled>Annuler</button>
             <button type="button" id="composition-redo" disabled>Rétablir</button>
+            <button type="button" id="composition-clear" disabled>Tout effacer</button>
+            <button type="button" id="composition-save" title="Enregistrer la composition dans ce navigateur" disabled>Enregistrer</button>
+            <button type="button" id="composition-load" title="Charger la dernière composition enregistrée" disabled>Charger</button>
           </div>
+          <p class="composition-storage-status" id="composition-storage-status" role="status"></p>
           <p class="composition-error" id="composition-error" role="status" hidden></p>
           <ol class="composition-chain" id="composition-chain" aria-label="Ordre d’application"></ol>
         </div>
       </form>
       <p id="status" class="status" role="status"></p>
+      <section class="debug" aria-label="Diagnostic du rendu">
+        <label><input id="debug-enabled" type="checkbox" aria-controls="debug-output"> Mode débogage</label>
+        <pre id="debug-output" class="debug-output" hidden></pre>
+      </section>
     </section>
 
     <div class="view-settings">
       <button id="compare-views" class="compare-toggle" type="button" aria-pressed="false" disabled>Comparer avant/après</button>
       <label><input id="sync-views" type="checkbox" disabled> Synchroniser les aperçus</label>
       <div class="export-action">
-        <button type="button" id="export-png" class="primary" disabled>Télécharger le PNG</button>
+        <div class="export-buttons">
+          <button type="button" id="export-png" class="primary" disabled>Télécharger le PNG</button>
+          <button type="button" id="export-svg" hidden disabled>Télécharger le SVG</button>
+        </div>
         <p id="export-status" class="export-status" role="status"></p>
       </div>
+      <fieldset id="export-options" class="export-options" aria-label="Options d’export PNG" disabled>
+        <label for="export-format">Format PNG</label>
+        <select id="export-format">
+          <option value="original">D’origine</option>
+          <option value="square">1:1</option>
+          <option value="wide">16:9</option>
+          <option value="portrait">9:16</option>
+          <option value="custom">Personnalisé</option>
+        </select>
+        <span id="export-custom" class="export-custom" hidden>
+          <label>Largeur <input id="export-width" type="number" min="1" max="8192" step="1"> px</label>
+          <label>Hauteur <input id="export-height" type="number" min="1" max="8192" step="1"> px</label>
+        </span>
+        <label><input id="export-center" type="checkbox"> Centrer automatiquement l’image</label>
+        <output id="export-size" aria-live="polite"></output>
+      </fieldset>
       <p id="view-help">Molette ou pincement pour zoomer. Glisse pour déplacer l’image.</p>
     </div>
 
@@ -111,7 +170,7 @@
         </div>
       </figure>
       <figure>
-        <figcaption id="result-caption">Résultat <span id="result-dimensions"></span></figcaption>
+        <figcaption id="result-caption"><span id="result-title">Résultat</span><span id="result-dimensions"></span></figcaption>
         <div class="preview" role="group" aria-labelledby="result-caption" aria-describedby="view-help" tabindex="-1">
           <p id="result-empty">Le résultat s’affichera ici.</p>
           <canvas id="result" role="img" aria-label="Image transformée" hidden></canvas>
@@ -121,6 +180,7 @@
           <span class="view-zoom"></span>
           <button type="button" data-view-action="in" aria-label="Zoomer le résultat" disabled>+</button>
           <button type="button" data-view-action="reset" aria-label="Réinitialiser le résultat" disabled>Réinitialiser</button>
+          <button id="explore-vector" type="button" aria-pressed="false" hidden>Explorer hors cadre</button>
         </div>
       </figure>
     </section>

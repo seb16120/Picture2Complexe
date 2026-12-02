@@ -1,6 +1,8 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
-import { constrainView, fitImage, imageOffset, initialView, moveView } from "../src/view/geometry.js";
+import {
+  constrainView, fitImage, imageOffset, initialView, moveView, vectorZoomLimit, visibleImage,
+} from "../src/view/geometry.js";
 
 function imagePoint(view, frame, anchor) {
   const offset = imageOffset(view, frame);
@@ -57,7 +59,7 @@ test("les limites du zoom sont appliquées avant de calculer le nouvel ancrage",
   assert.equal(maximum.zoom, 8);
   near(imagePoint(maximum, frame, pointer), imagePoint(initialView, frame, pointer));
   const minimum = constrainView(moveView(maximum, frame, pointer, pointer, 0), [frame]);
-  assert.deepEqual(minimum, initialView);
+  assert.deepEqual(minimum, { ...initialView, zoom: 0.01 });
 });
 
 test("un déplacement extrême est borné et l’axe qui tient dans le cadre reste centré", () => {
@@ -76,6 +78,31 @@ test("des cadres de tailles différentes partagent un centre relatif contenu dan
   assert.deepEqual(constrainView(shared, [narrow]), shared);
   assert.deepEqual(constrainView(shared, [wide]), shared);
   near(imagePoint(shared, narrow, { x: 130, y: 190 }), imagePoint(shared, wide, { x: 250, y: 70 }));
+});
+
+test("la zone vectorielle tient dans la fenêtre avec marges, au zoom et après déplacement", () => {
+  const size = { width: 1024, height: 512 };
+  const frame = fitImage(400, 300, size.width, size.height);
+  assert.deepEqual(visibleImage(initialView, frame, size), {
+    x: 0, y: 50, width: 400, height: 200, box: [0, 0, 1024, 512],
+  });
+  const view = { zoom: 4, x: 0.25, y: 0.75 };
+  assert.deepEqual(visibleImage(view, frame, size), {
+    x: 0, y: 0, width: 400, height: 300, box: [128, 288, 256, 192],
+  });
+  const center = { x: 200, y: 150 };
+  const deep = moveView(initialView, frame, center, center, 1500, vectorZoomLimit);
+  assert.equal(deep.zoom, 1000);
+  const crop = visibleImage(deep, frame, size);
+  assert.equal(crop.width, 400);
+  assert.equal(crop.height, 300);
+  assert.ok(Math.abs(crop.box[2] - 1.024) < 1e-10);
+  assert.ok(Math.abs(crop.box[3] - 0.768) < 1e-10);
+  const distant = { ...initialView, zoom: 0.5 };
+  assert.deepEqual(visibleImage(distant, frame, size).box, [0, 0, 1024, 512]);
+  assert.deepEqual(visibleImage(distant, frame, size, true), {
+    x: 0, y: 0, width: 400, height: 300, box: [-512, -512, 2048, 1536],
+  });
 });
 
 test("le contrôleur conserve le zoom aux limites quand les doigts bougent successivement", async (t) => {
