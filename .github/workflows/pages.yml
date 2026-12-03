@@ -1,0 +1,69 @@
+name: Publier Picture2Complexe bêta
+
+'on':
+  push:
+    branches: [beta]
+
+permissions:
+  contents: read
+
+concurrency:
+  group: pages
+  cancel-in-progress: false
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v7
+        with:
+          node-version: '24'
+          package-manager-cache: false
+      - name: Compiler WebAssembly
+        run: npm run build:wasm
+      - name: Tester le Studio
+        run: npm test
+      - name: Préparer les fichiers statiques
+        run: |
+          node --input-type=module <<'JS'
+          import { copyFileSync, mkdirSync, readdirSync, readFileSync, writeFileSync } from "node:fs";
+          import { stripTypeScriptTypes } from "node:module";
+          import { dirname, join } from "node:path";
+
+          const output = "dist";
+          for (const name of readdirSync("src", { recursive: true })) {
+            if (!/\.(css|js|ts)$/.test(name)) continue;
+            const source = readFileSync(join("src", name), "utf8");
+            const script = name.endsWith(".ts") ? stripTypeScriptTypes(source) : source;
+            const browserCode = script
+              .replace(/(\bfrom\s+|\bimport\s*\(\s*|\bimport\s+)(["'])(\.{1,2}\/[^"']+)\.ts\2/g, "$1$2$3.js$2")
+              .replace('fetch("/engine.wasm")', 'fetch(new URL("../../engine.wasm", import.meta.url))');
+            const target = join(output, "src", name.replace(/\.ts$/, ".js"));
+            mkdirSync(dirname(target), { recursive: true });
+            writeFileSync(target, browserCode);
+          }
+
+          const html = readFileSync("index.html", "utf8").replaceAll('="/src/', '="./src/');
+          writeFileSync(join(output, "index.html"), html);
+          copyFileSync("native/target/wasm32-unknown-unknown/release/picture2complexe_engine.wasm", join(output, "engine.wasm"));
+          JS
+      - uses: actions/upload-pages-artifact@v3
+        with:
+          path: dist
+
+  deploy:
+    needs: build
+    runs-on: ubuntu-latest
+    permissions:
+      pages: write
+      id-token: write
+    environment:
+      name: github-pages
+      url: ${{ steps.deployment.outputs.page_url }}
+    steps:
+      - name: Publier
+        id: deployment
+        uses: actions/deploy-pages@v4
